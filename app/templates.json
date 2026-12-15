@@ -1,0 +1,443 @@
+{
+ "tpl": [
+  {
+   "key": "invite",
+   "cat": "Events",
+   "n": "Event invitation",
+   "when": "Sent to the people you choose, about three to four weeks before an event.",
+   "to": "Everyone, or a segment (city, industry, attended before)",
+   "sub": "You are invited: {event_name}, {event_date}",
+   "body": "Hi {first_name},\n\nWomen Who Lead is hosting {event_name} on {event_date}. Tables of six, and everyone pays their own check.\n\nWould you like to join us? Reply YES or NO and we will save you a seat.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "confirm",
+   "cat": "Events",
+   "n": "Are you in? (confirmation check)",
+   "when": "A second nudge to people who have not answered the invitation.",
+   "to": "Invitees who have not replied",
+   "sub": "Are you in for {event_date}?",
+   "body": "Hi {first_name},\n\nThe next Women Who Lead supper club is {event_date}. Can you join us? Reply YES or NO.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "registered",
+   "cat": "Events",
+   "n": "Registration received",
+   "when": "Sent automatically when a Luma registration is approved.",
+   "to": "Each approved registrant",
+   "sub": "You are registered: {event_name}, {event_date}",
+   "body": "Hi {first_name},\n\nYou are registered for {event_name} on {event_date}. We are glad you are coming.\n\n{event_details}\n\nTables of six, and everyone pays their own check. If your plans change, reply to this email so we can offer your seat to someone on the waitlist.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "welcome_first",
+   "cat": "Events",
+   "n": "Welcome, first-time guest",
+   "when": "Sent by hand to a first-time registrant who is waiting for approval.",
+   "to": "One first-time registrant",
+   "sub": "Thanks for registering, {first_name}",
+   "body": "Hi {first_name},\n\nThank you for registering for {event_name} on {event_date}. I am Jamie, and I run Women Who Lead. I am looking forward to meeting you.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "find_email",
+   "cat": "Events",
+   "n": "Returning guest, we could not find you",
+   "when": "Sent by hand when a returning guest registers with an email we do not have on file.",
+   "to": "One returning registrant",
+   "sub": "We could not find your registration, {first_name}",
+   "body": "Hi {first_name},\n\nThank you for registering for {event_name} as a returning guest. I could not match this email to our list. Which email did you use before?\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "reminder_week",
+   "cat": "Events",
+   "n": "One week to go",
+   "when": "Sent automatically seven days before the event.",
+   "to": "Everyone registered",
+   "sub": "One week to go: {event_name}",
+   "body": "Hi {first_name},\n\n{event_name} is one week away, on {event_date}.\n\n{event_details}\n\nPlease let us know right away if you can no longer make it. A seat at a table of six is hard to fill at the last minute.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "reminder_day",
+   "cat": "Events",
+   "n": "Tomorrow night",
+   "when": "Sent automatically the day before the event.",
+   "to": "Everyone registered",
+   "sub": "Tomorrow night: {event_name}",
+   "body": "Hi {first_name},\n\nWe see you tomorrow for {event_name}.\n\n{event_details}\n\nWe will seat you with a good mix of women. Come as you are, and bring your appetite.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "waitlist",
+   "cat": "Events",
+   "n": "You are on the waitlist",
+   "when": "Sent when an event is full and someone registers.",
+   "to": "Each waitlisted registrant",
+   "sub": "You are on the waitlist: {event_name}",
+   "body": "Hi {first_name},\n\nThank you for your interest in {event_name} on {event_date}. The dinner is full right now, so we have put you on the waitlist. If a seat opens up, you will be the first to hear.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "waitlist_open",
+   "cat": "Events",
+   "n": "A seat opened up",
+   "when": "Sent when someone cancels and a waitlisted guest can come.",
+   "to": "The next person on the waitlist",
+   "sub": "A seat opened up: {event_name}",
+   "body": "Hi {first_name},\n\nGood news. A seat opened up for {event_name} on {event_date}. It is yours if you want it. Reply YES within 48 hours and we will confirm it.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "cancel_ack",
+   "cat": "Events",
+   "n": "We got your cancellation",
+   "when": "Sent when a guest cancels or asks to be removed from an event.",
+   "to": "The guest who cancelled",
+   "sub": "We got your cancellation: {event_name}",
+   "body": "Hi {first_name},\n\nWe have taken you off the list for {event_name}. We will miss you, and we hope to see you at the next one.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "thanks",
+   "cat": "Events",
+   "n": "Thank you for joining us",
+   "when": "Sent the morning after to everyone who attended.",
+   "to": "Everyone who attended",
+   "sub": "Thank you for joining us, {first_name}",
+   "body": "Hi {first_name},\n\nThank you for joining us at {event_name}. It meant a lot to have you at the table.\n\nIf you met someone you would like to see again, tell us in the short survey we will send shortly.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "missed",
+   "cat": "Events",
+   "n": "We missed you",
+   "when": "Sent the morning after to people who registered but did not come.",
+   "to": "Registered, did not attend",
+   "sub": "We missed you at {event_name}",
+   "body": "Hi {first_name},\n\nWe missed you at {event_name}. We hope everything is okay. We would love to see you at the next dinner, and I will be in touch with the date.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "reconnect",
+   "cat": "Events",
+   "n": "It has been a while",
+   "when": "Sent to members who have not attended in a year or more.",
+   "to": "Members with no attendance in 12 months",
+   "sub": "It has been a while, {first_name}",
+   "body": "Hi {first_name},\n\nIt has been a while since we saw you at a Women Who Lead dinner. We would love to have you back. The next one is {event_name} on {event_date}. Reply YES and I will save you a seat.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "note",
+   "cat": "Events",
+   "n": "Personal note",
+   "when": "A blank note for anything else. You write it, the template adds the greeting and sign-off.",
+   "to": "One person",
+   "sub": "",
+   "body": "Hi {first_name},\n\n\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "survey_first",
+   "cat": "Surveys",
+   "n": "Survey: first-time guests",
+   "when": "Sent the morning after to guests who came for the first time.",
+   "to": "First-time attendees",
+   "sub": "How was your first Women Who Lead dinner, {first_name}?",
+   "body": "Hi {first_name},\n\nThank you for joining us at {event_name}. It would help us to hear how your first dinner went. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "survey_repeat",
+   "cat": "Surveys",
+   "n": "Survey: returning guests",
+   "when": "Sent the morning after to guests who have been to a dinner before.",
+   "to": "Returning attendees",
+   "sub": "How did {event_name} compare, {first_name}?",
+   "body": "Hi {first_name},\n\nThank you for joining us again at {event_name}. We would like to know how this one compared with the dinners you have been to before. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "survey_nudge",
+   "cat": "Surveys",
+   "n": "Survey reminder",
+   "when": "Sent once, three days later, to guests who have not answered.",
+   "to": "Attendees who have not responded",
+   "sub": "Two minutes for {event_name}?",
+   "body": "Hi {first_name},\n\nA quick reminder about the short survey for {event_name}. Your answers shape who we seat you with next time.\n\n{survey_link}\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_invoice",
+   "cat": "Dues",
+   "n": "Annual dues notice",
+   "when": "Sent once a year when dues open.",
+   "to": "Every member",
+   "sub": "Your Women Who Lead dues, {first_name}",
+   "body": "Hi {first_name},\n\nIt is time for this year's Women Who Lead dues: {amount}, due {due_date}.\n\nYou can pay by card in about a minute here:\n{payment_link}\n\nThank you for being part of this community.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_receipt",
+   "cat": "Dues",
+   "n": "Payment received",
+   "when": "Sent automatically when a payment lands, by card or recorded by hand.",
+   "to": "The member who paid",
+   "sub": "Thank you, we received your dues",
+   "body": "Hi {first_name},\n\nWe received your dues payment of {amount}. Thank you. This is your receipt.\n\nWe are glad you are with us.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_pending",
+   "cat": "Dues",
+   "n": "Payment pending (follow-up)",
+   "when": "Sent by hand when a payment is still pending.",
+   "to": "One member with a pending payment",
+   "sub": "A quick note about your dues, {first_name}",
+   "body": "Hi {first_name},\n\nYour dues payment of {amount} is still showing as pending on our side. It may just be a delay. If you have already paid, thank you, and you can ignore this note.\n\nIf not, you can pay by card here:\n{payment_link}\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_failed",
+   "cat": "Dues",
+   "n": "Card payment did not go through",
+   "when": "Sent by hand when a card payment fails.",
+   "to": "One member with a failed payment",
+   "sub": "Your card did not go through, {first_name}",
+   "body": "Hi {first_name},\n\nYour dues payment of {amount} did not go through. This usually means the card expired or the bank declined it.\n\nYou can try again, or use another card, here:\n{payment_link}\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_overdue",
+   "cat": "Dues",
+   "n": "Dues reminder (overdue)",
+   "when": "Sent by hand when dues are past due and nothing has been received.",
+   "to": "One member with no payment",
+   "sub": "Your Women Who Lead dues, {first_name}",
+   "body": "Hi {first_name},\n\nI am following up on your dues of {amount}, which were due {due_date}. We have not seen a payment yet.\n\nYou can pay by card here:\n{payment_link}\n\nIf something is in the way, just reply and we will sort it out together.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "dues_final",
+   "cat": "Dues",
+   "n": "Final notice",
+   "when": "Sent by hand after earlier reminders.",
+   "to": "One member, third reminder",
+   "sub": "Final reminder about your dues, {first_name}",
+   "body": "Hi {first_name},\n\nThis is a final reminder about your dues of {amount}. To keep your seat at upcoming dinners, please pay here by {due_date}:\n{payment_link}\n\nIf you would like to step away from Women Who Lead, reply and I will take care of it. No hard feelings.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "sp_event",
+   "cat": "Sponsors",
+   "n": "Thank you, event sponsor",
+   "when": "Sent after a sponsorship is recorded for a single event.",
+   "to": "The event sponsor",
+   "sub": "Thank you for sponsoring {event_name}",
+   "body": "Hi {first_name},\n\nThank you for sponsoring {event_name} with {sponsor_company}. Your support makes these dinners possible, and we will thank you at the table.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "sp_corner",
+   "cat": "Sponsors",
+   "n": "Welcome, Cornerstone Partner",
+   "when": "Sent when a sponsor covers the whole calendar year.",
+   "to": "The Cornerstone Partner",
+   "sub": "Welcome, Cornerstone Partner",
+   "body": "Hi {first_name},\n\nThank you for becoming a Cornerstone Partner of Women Who Lead with {sponsor_company}. You are supporting every dinner this year, and we are grateful. I will be in touch about how we recognize you at each event.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "sp_pledge",
+   "cat": "Sponsors",
+   "n": "Pledge reminder",
+   "when": "Sent by hand when a pledged sponsorship has not been received.",
+   "to": "A sponsor with a pledge outstanding",
+   "sub": "About your pledge to {event_name}",
+   "body": "Hi {first_name},\n\nThank you again for pledging to support {event_name}. I wanted to check in on the timing of the payment. Let me know if you need an invoice or a different way to pay.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "welcome_member",
+   "cat": "Members",
+   "n": "Welcome to Women Who Lead",
+   "when": "Sent when a registrant is added to the member list.",
+   "to": "The new member",
+   "sub": "Welcome to Women Who Lead, {first_name}",
+   "body": "Hi {first_name},\n\nWelcome to Women Who Lead. You are now on our member list, and you will hear from us about upcoming dinners.\n\nIf anything about your details is off, reply and we will fix it.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "referral_thanks",
+   "cat": "Members",
+   "n": "Thank you for the introduction",
+   "when": "Sent to a member whose referral registered.",
+   "to": "The member who referred someone",
+   "sub": "Thank you for introducing {referrer_name}",
+   "body": "Hi {first_name},\n\nThank you for introducing {referrer_name} to Women Who Lead. Introductions from members are how this community grows, and we are grateful for yours.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "unsub",
+   "cat": "Members",
+   "n": "You are unsubscribed",
+   "when": "Sent automatically when someone opts out of email.",
+   "to": "The member who opted out",
+   "sub": "You are unsubscribed",
+   "body": "Hi {first_name},\n\nWe have taken you off the Women Who Lead email list. You will not hear from us by email again unless you ask. If this was a mistake, reply and we will add you back.\n\nWarmly,\nJamie",
+   "status": "Draft"
+  },
+  {
+   "key": "int_luma",
+   "cat": "Internal",
+   "n": "Luma alert: new registration",
+   "when": "Goes to Jamie when a Luma registration needs approval.",
+   "to": "Jamie",
+   "sub": "Luma alert: {first_name} registered for {event_name}",
+   "body": "Hi Jamie,\n\n{first_name} registered for {event_name} through Luma. Open the Member Hub to approve her and add her to the member list.",
+   "status": "Draft"
+  },
+  {
+   "key": "int_report",
+   "cat": "Internal",
+   "n": "Morning-after attendance report",
+   "when": "Goes to Jamie and Gail the morning after every event.",
+   "to": "Jamie and Gail",
+   "sub": "Attendance report: {event_name}",
+   "body": "Hi Jamie and Gail,\n\nHere is the attendance report for {event_name}: who registered, who came, and who did not. The full list is attached as a CSV.",
+   "status": "Draft"
+  },
+  {
+   "key": "int_export",
+   "cat": "Internal",
+   "n": "Your export is attached",
+   "when": "Goes to the person who chose Email to me on any export.",
+   "to": "Whoever asked for the export",
+   "sub": "Your export: {export_name}",
+   "body": "Hi {first_name},\n\nYour export, {export_name}, is attached as a CSV. It has the same rows you were looking at in the Member Hub.",
+   "status": "Draft"
+  }
+ ],
+ "svq": {
+  "first": {
+   "title": "First-time guests",
+   "intro": "Thank you for joining us. Your answers about seating are confidential. Only Jamie and Gail see them.",
+   "qs": [
+    {
+     "k": "heard",
+     "t": "How did you hear about Women Who Lead?",
+     "kind": "pick",
+     "opts": [
+      "A member introduced me",
+      "Jamie",
+      "LinkedIn",
+      "Luma",
+      "Another event",
+      "Somewhere else"
+     ]
+    },
+    {
+     "k": "welcome",
+     "t": "How welcome did you feel?",
+     "kind": "scale",
+     "lo": "Not at all",
+     "hi": "Very welcome"
+    },
+    {
+     "k": "likely",
+     "t": "How likely are you to join us again?",
+     "kind": "pick",
+     "opts": [
+      "Definitely",
+      "Probably",
+      "Not sure",
+      "Unlikely"
+     ]
+    },
+    {
+     "k": "avoid",
+     "t": "Is there anyone you would rather not sit with at future dinners?",
+     "kind": "people",
+     "note": "Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating."
+    },
+    {
+     "k": "again",
+     "t": "Is there anyone you would like to sit with again?",
+     "kind": "people",
+     "note": ""
+    },
+    {
+     "k": "comment",
+     "t": "Anything we should know, or change?",
+     "kind": "text"
+    }
+   ]
+  },
+  "repeat": {
+   "title": "Returning guests",
+   "intro": "Thank you for joining us again. Your answers about seating are confidential. Only Jamie and Gail see them.",
+   "qs": [
+    {
+     "k": "cmp",
+     "t": "Compared with previous Women Who Lead events, this one:",
+     "kind": "cmp",
+     "opts": [
+      [
+       "Exceeded",
+       "Exceeded my expectations"
+      ],
+      [
+       "Met",
+       "Met my expectations"
+      ],
+      [
+       "Neutral",
+       "Felt about the same, neither better nor worse"
+      ],
+      [
+       "Disappointed",
+       "Disappointed me"
+      ]
+     ]
+    },
+    {
+     "k": "convo",
+     "t": "How was the conversation at your table?",
+     "kind": "scale",
+     "lo": "Flat",
+     "hi": "Great"
+    },
+    {
+     "k": "mix",
+     "t": "The mix of people at your table was:",
+     "kind": "pick",
+     "opts": [
+      "Too similar",
+      "Just right",
+      "Too different"
+     ]
+    },
+    {
+     "k": "avoid",
+     "t": "Is there anyone you would rather not sit with at future dinners?",
+     "kind": "people",
+     "note": "Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating."
+    },
+    {
+     "k": "again",
+     "t": "Is there anyone you would like to sit with again?",
+     "kind": "people",
+     "note": ""
+    },
+    {
+     "k": "comment",
+     "t": "Anything we should know, or change?",
+     "kind": "text"
+    }
+   ]
+  }
+ }
+}
