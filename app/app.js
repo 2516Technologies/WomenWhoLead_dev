@@ -196,7 +196,7 @@ function logOne(to,sub,aud,files,o){
 })();
 
 /* ---------- Luma intake ---------- */
-var QS=[['company','Company name'],['size','Company size (LinkedIn)'],['title','Job title'],['city','City'],['ref','Referred by'],['diet','Dietary restrictions'],['industry','Industry'],['terms','Terms and conditions'],['linkedin','LinkedIn profile'],['news','Newsletter and event updates']];
+var QS=[['company','Company name'],['size','Company size (LinkedIn)'],['title','Job title'],['city','City'],['ref','Referred by'],['diet','Dietary restrictions'],['industry','Industry'],['terms','Terms and conditions'],['linkedin','LinkedIn profile'],['news','Newsletter and event updates'],['media','Media release'],['instagram','Instagram handle']];
 function simulate(kind){
   var id='p'+(pnext++),t='Dec 10, '+(9+pnext)+':1'+pnext+' am';
   if(kind==='first')P.push({id:id,first:'Taylor',last:'Example',email:'taylor@example.com',ticket:'First time attendee',ev:'u1',at:t,demo:true,a:{company:'Example Co',size:'11-50',title:'Founder',city:'NYC',ref:'Jamie',diet:'Vegetarian',industry:'Tech',terms:'Signed',linkedin:'linkedin.com/in/example',news:'Yes'}});
@@ -208,6 +208,7 @@ function approve(id){
   var p=P.filter(function(x){return x.id===id})[0];if(!p)return;
   var m={id:'m'+(nextId++),first:p.first,last:p.last,email:p.email,company:'',size:'',title:'',city:'',ref:'',diet:'',industry:'',terms:'',linkedin:'',news:'',att:emptyAtt(),role:'Unknown',status:'Needs check',opt:false,notes:'',since:TODAY.slice(0,7)};
   Object.keys(p.a).forEach(function(k){m[k]=p.a[k]});
+  m.notes=[p.a.media?'Media release: '+p.a.media:'',p.a.instagram?'Instagram: '+p.a.instagram:''].filter(Boolean).join('. ');
   M.push(m);byId[m.id]=m;var e=evById[p.ev];e.guests.push(m.id);e.tick[m.id]=p.ticket;reseat(e);
   P.splice(P.indexOf(p),1);
   toast(fullName(m)+' added to the CRM'+(Object.keys(p.a).length?' with all '+Object.keys(p.a).length+' answers':'')+' and registered for '+e.name+'.');
@@ -502,7 +503,17 @@ function logRows(){
   var sl=rows.slice(g.page*per,g.page*per+per);
   return {rows:rows,pages:pages,per:per,html:sl.map(function(r){return '<tr><td class="ro">'+esc(fmtTs(r.ts))+'</td><td class="ro">'+(r.mid?'<a class="nm" data-open="'+r.mid+'">'+esc(r.name)+'</a>':esc(r.name))+'</td><td class="ro">'+esc(r.email)+'</td><td class="ro">'+esc(r.sub)+'</td><td class="ro">'+esc(r.aud)+'</td><td class="ro"><span class="pill '+(STP[r.st]||'mute')+'">'+r.st+'</span>'+(r.rs?' <span class="sub">resent '+r.rs+'x</span>':'')+(r.rsOf?' <span class="sub">resend</span>':'')+'</td><td class="ro">'+(r.st==='Bounced'?'':r.opens)+'</td><td class="ro">'+esc((r.files||[]).join(', '))+'</td><td class="c">'+(r.mid?'<button class="btn sm ghost" data-act="lemail" data-id="'+r.id+'">Email</button>':'')+'</td></tr>'}).join('')||'<tr><td class="ro" colspan="9">No emails match.</td></tr>'};
 }
-function logTools(L){return xbar('sent')+'<span class="sub">'+L.rows.length+' rows</span>'}
+var INTERNAL_AUD=['Export to self','Alert to Jamie','Post-event report','Templates for approval','Dues receipt'];
+function unopened(camp){var by={};LOG.forEach(function(r){if(r.camp!==camp||INTERNAL_AUD.indexOf(r.aud)>=0||!r.email)return;var k=r.mid||r.email,o=by[k]||(by[k]={last:r,op:false});if(r.st==='Opened')o.op=true;if(r.id>o.last.id)o.last=r});
+  return Object.keys(by).map(function(k){return by[k]}).filter(function(o){var m=o.last.mid?byId[o.last.mid]:null;return !o.op&&o.last.st!=='Bounced'&&!(m&&(m.opt||!m.email))}).map(function(o){return o.last})}
+function modalShow(title,html){$('#modal').innerHTML='<div class="mhead"><h3 id="mtitle">'+title+'</h3><button class="x" data-act="mclose" aria-label="Close">&times;</button></div>'+html;$('#modal').classList.add('open');$('#mscrim').classList.add('open')}
+function unopList(c){var u=unopened(c);return '<p class="sub" style="margin:8px 0">'+u.length+' '+(u.length===1?'person has':'people have')+' not opened it. Bounced and unsubscribed addresses are left out.</p><div class="mslist">'+u.map(function(r){return '<div>'+esc(r.name)+' <span class="sub">'+esc(r.email)+'</span></div>'}).join('')+'</div><div class="btns" style="margin-top:12px"><button class="btn" data-act="unopgo"'+(u.length?'':' disabled')+'>Resend to '+u.length+'</button></div>'}
+function unopModal(){var camps=[];LOG.slice().sort(function(a,b){return a.ts<b.ts?1:-1}).forEach(function(r){if(camps.indexOf(r.camp)<0&&unopened(r.camp).length)camps.push(r.camp)});
+  if(!camps.length){toast('Nothing to resend. Every email has been opened.');return}var cur=camps.indexOf(S.lg.camp)>=0?S.lg.camp:camps[0];
+  modalShow('Resend to all unopened','<div class="f"><label>Email'+sel(camps.map(function(c){return [c,c]}),cur,'id="unopc"',false)+'</label></div><div id="unopl">'+unopList(cur)+'</div>')}
+function svSendModal(){var ev=evById[S.su.ev],l=attendees(ev).filter(function(m){return m.email&&!m.opt});
+  modalShow('Send the survey to all guests','<p class="sub" style="margin:0 0 8px">'+esc(ev.label)+'. Each email opens with that guest\'s own first name. First-time and returning guests get their own version.</p><div class="mslist">'+l.map(function(m){var tk=priorAtt(m,ev)?'survey_repeat':'survey_first';return '<div>'+esc(fullName(m))+' <span class="sub">'+(tk==='survey_first'?'First-time':'Returning')+' \u00b7 \u201c'+esc(merge(TPL[tk].body,m,ev).split('\n')[0])+'\u201d</span></div>'}).join('')+'</div><div class="btns" style="margin-top:12px"><button class="btn" data-act="svsendgo">Send to all '+l.length+'</button></div>')}
+function logTools(L){return '<button class="btn sm" data-act="unop">Resend to all unopened</button>'+xbar('sent')+'<span class="sub">'+L.rows.length+' rows</span>'}
 function logPager(L){var g=S.lg,a=L.rows.length?g.page*L.per+1:0,b=Math.min(L.rows.length,(g.page+1)*L.per);return '<span class="sub">Showing '+a+' to '+b+' of '+L.rows.length+'</span><span class="btns"><button class="btn sm ghost" data-act="lprev"'+(g.page?'':' disabled')+'>Previous</button><button class="btn sm ghost" data-act="lnext"'+(g.page<L.pages-1?'':' disabled')+'>Next</button></span>'}
 function logPane(){
   var g=S.lg,L=logRows(),tot=LOG.length,bn=LOG.filter(function(r){return r.st==='Bounced'}).length,op=LOG.filter(function(r){return r.st==='Opened'}).length,dl=tot-bn;
@@ -515,7 +526,7 @@ function logPane(){
    '<div class="btns" id="lbtns" style="margin:10px 0">'+logTools(L)+'</div>'+
    '<div class="sheet" style="max-height:none"><table><thead><tr>'+th('ts','Sent')+th('name','Recipient')+'<th>Email</th><th>Subject</th><th>Audience</th>'+th('st','Status')+th('opens','Opens')+'<th>Attachments</th><th></th></tr></thead><tbody id="logbody">'+L.html+'</tbody></table></div>'+
    '<div class="pager" id="lpager">'+logPager(L)+'</div>'+
-   '<p class="sub" style="margin:10px 0 0">Opens and bounces are simulated in this demo. In the real version they come from Resend. To email someone again, press Email on her row. It opens the template screen.</p></div>';
+   '<p class="sub" style="margin:10px 0 0">Opens and bounces are simulated in this demo. In the real version they come from Resend. To email one person again, press Email on her row. It opens the template screen.</p></div>';
 }
 function tplPane(){
   var cats=[];Object.keys(TPL).forEach(function(k){if(cats.indexOf(TPL[k].cat)<0)cats.push(TPL[k].cat)});
@@ -555,6 +566,10 @@ function cmpAvg(c){var n=CMS.reduce(function(a,k){return a+(c[k]||0)},0);return 
 function cmpWord(a){return a>=2.5?'Exceeded':a>=1.5?'Met':a>=.75?'Neutral':'Disappointed'}
 function fm(){var f=S.su.form;f.avoid=f.avoid||[];f.again=f.again||[];return f}
 function lockIc(){return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5A3B37" stroke-width="2" stroke-linecap="round" style="flex:none;margin-top:2px"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}
+function msLabel(n){return n?n+' selected. Add or remove names':'Choose names from the guest list'}
+function msChips(k){return fm()[k].map(function(id){return '<span class="fchip">'+esc(nm(id))+'<button type="button" data-act="svrm" data-k="'+k+'" data-id="'+id+'" aria-label="Remove '+esc(nm(id))+'">&times;</button></span>'}).join('')}
+function msHtml(k,opts,label){var sel0=fm()[k];return '<details class="ms" data-ms="'+k+'"><summary>'+msLabel(sel0.length)+'</summary><div class="mslist" role="group" aria-label="'+esc(label)+'">'+opts.map(function(o){return '<label><input type="checkbox" data-msk="'+k+'" value="'+o[0]+'"'+(sel0.indexOf(o[0])>=0?' checked':'')+'> '+esc(o[1])+'</label>'}).join('')+'</div></details><div class="fchips" id="chips-'+k+'">'+msChips(k)+'</div>'}
+function msSync(k){var d=$('[data-ms="'+k+'"]');if(!d)return;d.querySelector('summary').textContent=msLabel(fm()[k].length);$('#chips-'+k).innerHTML=msChips(k);$$('[data-msk="'+k+'"]').forEach(function(c){c.checked=fm()[k].indexOf(c.value)>=0})}
 function svForm(ev){
   var s=S.su,who=s.who&&byId[s.who];
   if(!who)return '<p class="sub" style="margin:12px 0 0">Choose a guest above to see the survey exactly as she would.</p>';
@@ -566,7 +581,7 @@ function svForm(ev){
     if(q.kind==='pick')body=sel(q.opts,f[k]||'','data-sf="'+k+'" aria-label="'+esc(q.t)+'"','Choose');
     else if(q.kind==='scale')body='<div class="scale">'+[1,2,3,4,5].map(function(n){return '<button type="button" data-act="sc" data-k="'+k+'" data-v="'+n+'" aria-pressed="'+(f[k]===n)+'">'+n+'</button>'}).join('')+'</div><span class="sub">1 = '+esc(q.lo)+' \u00b7 5 = '+esc(q.hi)+'</span>';
     else if(q.kind==='cmp')body='<div class="opt4">'+q.opts.map(function(o){return '<button type="button" data-act="cmp" data-v="'+o[0]+'" aria-pressed="'+(f.cmp===o[0])+'"><i style="background:'+CMC[o[0]]+'"></i>'+esc(o[1])+'</button>'}).join('')+'</div>';
-    else if(q.kind==='people')body=(q.note?'<div class="conf">'+lockIc()+'<span>'+esc(q.note)+'</span></div>':'')+'<div class="tools" style="margin:2px 0">'+sel(others,'','id="sp-'+k+'" aria-label="'+esc(q.t)+'"','Choose a name from the guest list')+'<button class="btn sm ghost" data-act="svadd" data-k="'+k+'">Add</button></div><div class="fchips">'+f[k].map(function(id,j){return '<span class="fchip">'+esc(nm(id))+'<button data-act="svrm" data-k="'+k+'" data-i="'+j+'" aria-label="Remove">&times;</button></span>'}).join('')+'</div>';
+    else if(q.kind==='people')body=(q.note?'<div class="conf">'+lockIc()+'<span>'+esc(q.note)+'</span></div>':'')+msHtml(k,others,q.t)+(k==='avoid'?'<label class="why">Why would you rather not sit with them? (optional)<textarea data-sf="why" maxlength="300">'+esc(f.why||'')+'</textarea></label>':'');
     else body='<textarea data-sf="'+k+'" style="min-height:70px" aria-label="'+esc(q.t)+'">'+esc(f[k]||'')+'</textarea>';
     h+='<div class="q"><b>'+(i+1)+'. '+esc(q.t)+'</b>'+body+'</div>';
   });
@@ -581,9 +596,9 @@ V.surveys=function(){
   var avgW=F.length?F.reduce(function(a,r){return a+r.welcome},0)/F.length:0,likely={},heard={};F.forEach(function(r){likely[r.likely]=(likely[r.likely]||0)+1;heard[r.heard]=(heard[r.heard]||0)+1});
   var trend=EV0.map(function(e){var l=SURV.filter(function(r){return r.ev===e.id&&r.kind==='repeat'});return l.length?'<div class="trend"><span>'+esc(e.label)+'</span>'+cmpBar(cmpCount(l),true)+'<span class="sub">'+l.length+'</span></div>':''}).join('');
   var lk=['Definitely','Probably','Not sure','Unlikely'].map(function(k){return '<div class="trend" style="grid-template-columns:110px 1fr 30px"><span>'+k+'</span><span><i class="bar" style="width:'+Math.round(100*(likely[k]||0)/Math.max(1,F.length))+'%"></i></span><span class="sub">'+(likely[k]||0)+'</span></div>'}).join('');
-  var rows=shown.map(function(r){var m=byId[r.who];return '<tr><td class="ro">'+esc(r.ts)+'</td><td class="ro">'+chip(r.who)+'</td><td class="ro"><span class="pill'+(r.kind==='first'?'':' mute')+'">'+(r.kind==='first'?'First-time':'Returning')+'</span></td><td class="ro">'+(r.cmp?'<span class="pill" style="background:'+CMC[r.cmp]+';color:'+(r.cmp==='Neutral'?'#4A4350':'#fff')+'">'+r.cmp+'</span>':'')+'</td><td class="ro">'+(r.kind==='first'?stars(r.welcome)+' welcome':stars(r.convo)+' table')+'</td><td class="ro">'+esc(r.kind==='first'?r.likely+' to return':r.mix)+'</td><td class="ro">'+(r.avoid.length?'<span class="pill crit">'+r.avoid.map(function(id){return esc(nm(id))}).join(', ')+'</span>':'')+'</td><td class="ro">'+(r.again.map(function(id){return chip(id)}).join(' ')||'')+'</td><td class="ro" style="white-space:normal;min-width:200px">'+esc(r.comment)+'</td></tr>'}).join('')||'<tr><td class="ro" colspan="9">No answers yet.</td></tr>';
+  var rows=shown.map(function(r){var m=byId[r.who];return '<tr><td class="ro">'+esc(r.ts)+'</td><td class="ro">'+chip(r.who)+'</td><td class="ro"><span class="pill'+(r.kind==='first'?'':' mute')+'">'+(r.kind==='first'?'First-time':'Returning')+'</span></td><td class="ro">'+(r.cmp?'<span class="pill" style="background:'+CMC[r.cmp]+';color:'+(r.cmp==='Neutral'?'#4A4350':'#fff')+'">'+r.cmp+'</span>':'')+'</td><td class="ro">'+(r.kind==='first'?stars(r.welcome)+' welcome':stars(r.convo)+' table')+'</td><td class="ro">'+esc(r.kind==='first'?r.likely+' to return':r.mix)+'</td><td class="ro">'+(r.avoid.length?'<span class="pill crit">'+r.avoid.map(function(id){return esc(nm(id))}).join(', ')+'</span>'+(r.why?'<div class="sub" style="white-space:normal;min-width:180px">'+esc(r.why)+'</div>':''):'')+'</td><td class="ro">'+(r.again.map(function(id){return chip(id)}).join(' ')||'')+'</td><td class="ro" style="white-space:normal;min-width:200px">'+esc(r.comment)+'</td></tr>'}).join('')||'<tr><td class="ro" colspan="9">No answers yet.</td></tr>';
   var sendN=att.filter(function(m){return m.email&&!m.opt}).length;
-  return '<div class="top"><div><h1>Surveys</h1><p>Two short surveys go out the morning after every dinner: one for first-time guests and one for returning guests.</p></div>'+xbar('surveys')+'</div>'+
+  return '<div class="top"><div><h1>Surveys</h1><p>Two short surveys go out the morning after every dinner: one for first-time guests and one for returning guests.</p></div><div class="btns"><button class="btn" data-act="svsend">Send to all '+sendN+' guests</button>'+xbar('surveys')+'</div></div>'+
    '<div class="tools"><label class="sub" style="display:flex;gap:8px;align-items:center">Dinner'+sel(past,s.ev,'id="suev"',false)+'</label><div class="tabs sm">'+[['All','Everyone'],['first','First-time'],['repeat','Returning']].map(function(t){return '<button data-act="suf" data-v="'+t[0]+'" aria-pressed="'+(s.f===t[0])+'">'+t[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="kpis"><div class="kpi"><div class="l">Responses</div><div class="v num">'+all.length+' <span class="sub">of '+att.length+'</span></div></div><div class="kpi"><div class="l">First-time guests</div><div class="v num">'+F.length+' <span class="sub">of '+nF+'</span></div></div><div class="kpi"><div class="l">Returning guests</div><div class="v num">'+R.length+' <span class="sub">of '+nR+'</span></div></div><div class="kpi"><div class="l">Net vs earlier dinners</div><div class="v num">'+(R.length?(net>0?'+':'')+net:'\u2013')+'</div><div class="s">Exceeded minus disappointed</div></div></div>'+
    '<div class="grid g2" style="margin-bottom:16px"><div class="card"><h2 style="margin-bottom:2px">Returning guests: compared with earlier dinners</h2><p class="lead" style="margin-bottom:10px">Did '+esc(ev.label)+' exceed, meet, feel neutral next to, or disappoint compared with earlier Women Who Lead events?</p>'+cmpBar(c)+'<div class="legend">'+CMS.map(function(k){return '<span style="--c:'+CMC[k]+'">'+k+' '+(c[k]||0)+'</span>'}).join('')+'</div>'+
@@ -591,7 +606,7 @@ V.surveys=function(){
    '<div class="sec" style="margin-top:16px">Dinner by dinner</div>'+trend+'</div>'+
    '<div class="card"><h2 style="margin-bottom:2px">First-time guests</h2><p class="lead" style="margin-bottom:10px">How the evening felt to someone who had never been.</p>'+(F.length?'<div style="display:flex;align-items:baseline;gap:10px"><span class="stars">'+stars(avgW)+'</span><b class="num">'+avgW.toFixed(1)+'</b><span class="sub">how welcome they felt, out of 5</span></div><div class="sec" style="margin-top:14px">Likely to join us again</div>'+lk+'<div class="sec" style="margin-top:14px">How they heard about us</div><p class="sub" style="margin:4px 0">'+Object.keys(heard).sort(function(a,b){return heard[b]-heard[a]}).map(function(k){return esc(k)+' '+heard[k]}).join(' \u00b7 ')+'</p>':'<p class="sub">No first-time responses for this dinner.</p>')+'</div></div>'+
    '<div class="card"><h2 style="margin-bottom:8px">Responses</h2><div class="sheet" style="max-height:none"><table><thead><tr><th>Date</th><th>Guest</th><th>Type</th><th>Compared with earlier</th><th>Rating</th><th>Mix or return</th><th>Prefers not to sit with (confidential)</th><th>Would sit with again</th><th>Comment</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="sub" style="margin:10px 0 0">Seating answers are confidential. Only Jamie and Gail see this table. Each answer is added to the member profile under Flags, and the seating follows it. Guests never see each other\'s answers.</p></div>'+
-   '<div class="card" style="margin-top:16px"><h2 style="margin-bottom:4px">What guests see</h2><p class="lead">Each survey is its own page, separate from this admin. Guests get a private link in the morning-after email and see only their survey.</p><div class="btns"><a class="btn" data-nav="survey/first" href="#survey/first">Open the first-time survey</a><a class="btn" data-nav="survey/returning" href="#survey/returning">Open the returning survey</a><button class="btn ghost" data-act="svsend">Email the survey to '+sendN+' guests</button></div></div>';
+   '<div class="card" style="margin-top:16px"><h2 style="margin-bottom:4px">What guests see</h2><p class="lead">Each survey is its own page, separate from this admin. Guests get a private link in the morning-after email and see only their survey.</p><div class="btns"><a class="btn" data-nav="survey/first" href="#survey/first">Open the first-time survey</a><a class="btn" data-nav="survey/returning" href="#survey/returning">Open the returning survey</a></div></div>';
 };
 
 V.survey=function(){
@@ -776,21 +791,47 @@ XP.rsponsors=function(){return {name:'WWL-sponsors-report.csv',rows:[['Sponsor',
 XP.remail=function(){return {name:'WWL-email-report.csv',rows:[['Email','Sent','Delivered','Opened','Open rate','Bounced']].concat(campStats().map(function(c){var dl=c.n-c.bn;return [c.camp,c.n,dl,c.op,(dl?Math.round(100*c.op/dl):0)+'%',c.bn]}))}};
 XP.templates=function(){return {name:'WWL-email-templates.csv',rows:[['Category','Email','When it is sent','Goes to','Subject','Message','Status']].concat(Object.keys(TPL).map(function(k){var t=TPL[k];return [t.cat,t.n,t.when,t.to,t.sub,t.body,t.status]}))}};
 XP.surveys=function(){var ev=evById[S.su.ev||EV0[EV0.length-1].id],rows=[['Dinner','Date','Guest','Email','Type','Compared with earlier','Welcome (1-5)','Table conversation (1-5)','Likely to return','Mix at table','How they heard','Prefers not to sit with','Would sit with again','Comment']];
-  SURV.filter(function(r){return r.ev===ev.id}).forEach(function(r){var m=byId[r.who];rows.push([ev.label,r.ts,fullName(m),m.email,r.kind==='first'?'First-time':'Returning',r.cmp||'',r.welcome||'',r.convo||'',r.likely||'',r.mix||'',r.heard||'',r.avoid.map(nm).join('; '),r.again.map(nm).join('; '),r.comment])});
+  SURV.filter(function(r){return r.ev===ev.id}).forEach(function(r){var m=byId[r.who];rows.push([ev.label,r.ts,fullName(m),m.email,r.kind==='first'?'First-time':'Returning',r.cmp||'',r.welcome||'',r.convo||'',r.likely||'',r.mix||'',r.heard||'',r.avoid.map(nm).join('; '),r.why||'',r.again.map(nm).join('; '),r.comment])});
   return {name:'WWL-survey-'+ev.id+'.csv',rows:rows}};
 
 /* ---------- router ---------- */
-var TITLES={survey:'Guest survey',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',sponsors:'Reports',pay:'Member payment page'};
+/* ----- first-time attendee form (replaces the Google Form) ----- */
+var IN={f:{},done:false};
+var INQ=[['first','First name'],['last','Last name'],['email','Email you registered with'],['company','Company name'],['size','Company size'],['title','Role / title'],['city','What city are you based in?',CITY],['ref','Referred by',REF],['diet','Dietary restrictions',DIET],['industry','Industry',INDUSTRY.filter(function(x){return x!=='Unknown'})]];
+function inField(q){var k=q[0],v=IN.f[k]||'';
+  if(!q[2])return '<label class="why">'+esc(q[1])+'<input data-in="'+k+'" type="'+(k==='email'?'email':'text')+'" value="'+esc(v)+'"></label>';
+  var opts=q[2].slice();if(opts.indexOf('Other')<0&&k!=='diet')opts.push('Other');
+  return '<label class="why">'+esc(q[1])+sel(opts,v,'data-in="'+k+'"','Choose')+'</label>'+(v.indexOf('Other')===0?'<label class="why">Please tell us more<input data-in="'+k+'Other" value="'+esc(IN.f[k+'Other']||'')+'"></label>':'')}
+function inYN(k,t){return '<label class="why">'+t+sel(['Yes','No'],IN.f[k]||'','data-in="'+k+'"','Choose')+'</label>'}
+V.register=function(){
+  var h='<div class="mpay" style="max-width:600px"><div class="mp-head"><img alt="" src="'+LOGO()+'"><div><b>Women Who Lead</b><span>First-time attendee</span></div></div><div class="card mp-card">';
+  if(IN.done)return h+'<div style="text-align:center;padding:8px 0"><div class="okc">&#10003;</div><h1 style="font-size:24px;margin:10px 0 6px">Thank you, '+esc(IN.f.first)+'</h1><p class="lead">We will review your details and confirm your registration.</p><p class="conf">Preview only: in this demo your answers are not sent or saved.</p><button class="btn ghost" data-act="inagain">Start over</button></div></div></div>';
+  return h+'<p class="conf">Preview only: answers are not sent or saved yet. Please do not use this for real registrations.</p><p class="sub">Tell us a little about yourself so we can confirm your registration. You only do this once. Everything is required except Instagram.</p><div class="svform">'+INQ.map(inField).join('')+
+   '<label class="why">LinkedIn profile<input data-in="linkedin" value="'+esc(IN.f.linkedin||'')+'"></label><label class="why">Instagram handle (optional)<input data-in="instagram" value="'+esc(IN.f.instagram||'')+'"></label>'+
+   '<div class="q"><b>Media release</b><p class="sub">We may photograph and film our events and use the images to promote Women Who Lead and report to event partners. We do not sell them, you may opt out, and you may ask us to remove a published image.</p>'+inYN('media','Do you agree?')+'</div>'+
+   '<div class="q"><b>No soliciting</b><p class="sub">Our gatherings are free of sales pitching. Breaking this may affect future events or membership.</p><label class="chk"><input type="checkbox" data-in="terms"'+(IN.f.terms?' checked':'')+'> I have read and accept these terms.</label></div>'+
+   inYN('news','Would you like our newsletter and new event announcements?')+'<div class="btns" style="margin-top:16px"><button class="btn" data-act="insubmit">Submit</button></div></div></div></div>';
+};
+function inSubmit(){var f=IN.f,need=INQ.map(function(q){return [q[0],q[1]]}).concat([['linkedin','LinkedIn profile'],['media','Media release'],['terms','the no soliciting terms'],['news','Newsletter']]);
+  for(var i=0;i<need.length;i++){var v=f[need[i][0]];if(!v||(typeof v==='string'&&!v.trim())){toast('Please complete: '+need[i][1]+'.');return}}
+  if(!/^\S+@\S+\.\S+$/.test(f.email.trim())){toast('Please enter a valid email address.');return}
+  var a={};['company','size','title','city','ref','diet','industry','linkedin','instagram','media','news'].forEach(function(k){a[k]=String(f[k]||'').trim();if(f[k+'Other']&&a[k].indexOf('Other')===0)a[k]=f[k+'Other'].trim()});a.terms='Signed';
+  var em=f.email.trim().toLowerCase(),old=P.filter(function(x){return x.email.toLowerCase()===em})[0],mem=M.filter(function(x){return x.email&&x.email.toLowerCase()===em})[0];
+  if(mem)Object.keys(a).forEach(function(k){if(!mem[k])mem[k]=a[k]});
+  else if(old)old.a=a;
+  else P.push({id:'p'+(pnext++),first:f.first.trim(),last:f.last.trim(),email:f.email.trim(),ticket:'First time attendee',ev:NEXT.id,at:'Dec 15, form on the hub',demo:true,a:a});
+  IN.done=true;render();top0()}
+var TITLES={register:'First-time attendee form',survey:'Guest survey',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',sponsors:'Reports',pay:'Member payment page'};
 function render(){
   $$('[data-nav]').forEach(function(a){a.setAttribute('aria-current',a.getAttribute('data-nav')===S.view?'page':'false')});
   $$('[data-role]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-role')===S.role?'true':'false')});
   $('#nMembers').textContent=M.length;$('#nPend').textContent=P.length||'';$('#nPend').style.display=P.length?'':'none';
   $('#tbTitle').textContent=TITLES[S.view]||'';
   var keep=$('#view'),y=keep.scrollTop;
-  var gv=S.view==='pay'||S.view==='survey';$('#app').className='app'+(gv?' mm':'');
+  var gv=S.view==='pay'||S.view==='survey'||S.view==='register';$('#app').className='app'+(gv?' mm':'');
   $('#view').innerHTML=(gv?'<div class="demo"><b>'+(S.view==='pay'?'Member view':'Guest view')+'</b> This is the only screen '+(S.view==='pay'?'members':'guests')+' see. <a data-nav="overview" style="cursor:pointer;text-decoration:underline;margin-left:8px">Back to the admin</a></div>':'<div class="demo"><b>Demo</b> All members, firms and figures are fictional. Nothing here sends email or moves money. Email opens and bounces are simulated.</div>')+V[S.view]();
 }
-function apply(v){var p=v.split('/'),prev=S.ev;if(p[0]==='sponsors'){p[0]='reports';S.rt='sponsors'}S.view=V[p[0]]?p[0]:'overview';if(p[0]==='survey'){S.sv=p[1]==='returning'?'returning':'first';S.su.who='';S.su.form={};S.su.done='';p[1]=''}S.ev=p[1]||'';S.cur=v;if(S.ev&&S.ev!==prev){S.etab=evById[S.ev]&&evById[S.ev].upcoming?'seating':'';S.rs='All'}}
+function apply(v){var p=v.split('/'),prev=S.ev;if(p[0]==='sponsors'){p[0]='reports';S.rt='sponsors'}S.view=V[p[0]]?p[0]:'overview';if(p[0]==='register'){IN={f:{},done:false}}if(p[0]==='survey'){S.sv=p[1]==='returning'?'returning':'first';S.su.who='';S.su.form={};S.su.done='';p[1]=''}S.ev=p[1]||'';S.cur=v;if(S.ev&&S.ev!==prev){S.etab=evById[S.ev]&&evById[S.ev].upcoming?'seating':'';S.rs='All'}}
 function go(v){apply(v);if(location.hash!=='#'+v){try{location.hash=v}catch(e){}}closeDrawer();render();top0()}
 function top0(){var m=$('.main');if(m)m.scrollTop=0;try{window.scrollTo(0,0)}catch(e){}}
 window.addEventListener('hashchange',function(){var v=location.hash.slice(1);if(V[v.split('/')[0]]&&v!==S.cur){apply(v);closeDrawer();render();top0()}});
@@ -860,17 +901,21 @@ document.addEventListener('click',function(e){
   else if(a==='suf'){S.su.f=t.getAttribute('data-v');render()}
   else if(a==='sc'){fm()[t.getAttribute('data-k')]=+t.getAttribute('data-v');render()}
   else if(a==='cmp'){fm().cmp=t.getAttribute('data-v');render()}
-  else if(a==='svadd'){var sk2=t.getAttribute('data-k'),sv2=$('#sp-'+sk2).value;if(sv2&&fm()[sk2].indexOf(sv2)<0)fm()[sk2].push(sv2);render()}
-  else if(a==='svrm'){fm()[t.getAttribute('data-k')].splice(+t.getAttribute('data-i'),1);render()}
+  else if(a==='svrm'){var rk=t.getAttribute('data-k');fm()[rk]=fm()[rk].filter(function(x){return x!==t.getAttribute('data-id')});msSync(rk)}
   else if(a==='svsubmit'){var sf=fm(),sev=evById[S.su.ev],sw=byId[S.su.who],sk=priorAtt(sw,sev)?'repeat':'first';
     if(sk==='repeat'&&!sf.cmp){toast('Pick how this dinner compared with earlier ones first.');return}
     if(sk==='first'&&!sf.welcome){toast('Say how welcome you felt first.');return}
-    SURV.unshift({id:++survN,ts:TODAY,who:sw.id,ev:sev.id,kind:sk,avoid:sf.avoid.slice(),again:sf.again.slice(),comment:sf.comment||'',heard:sf.heard,welcome:sf.welcome,likely:sf.likely,cmp:sf.cmp,convo:sf.convo,mix:sf.mix});
-    sf.avoid.forEach(function(o){if(!hasFlag('avoid',sw.id,o))FL.avoid.push({a:sw.id,b:o,why:'Guest survey after '+sev.label})});sf.again.forEach(function(o){if(!hasFlag('again',sw.id,o))FL.again.push({a:sw.id,b:o})});
+    SURV.unshift({id:++survN,ts:TODAY,who:sw.id,ev:sev.id,kind:sk,avoid:sf.avoid.slice(),again:sf.again.slice(),why:sf.avoid.length?(sf.why||''):'',comment:sf.comment||'',heard:sf.heard,welcome:sf.welcome,likely:sf.likely,cmp:sf.cmp,convo:sf.convo,mix:sf.mix});
+    sf.avoid.forEach(function(o){if(!hasFlag('avoid',sw.id,o))FL.avoid.push({a:sw.id,b:o,why:'Guest survey after '+sev.label+(sf.why?': '+sf.why:'')})});sf.again.forEach(function(o){if(!hasFlag('again',sw.id,o))FL.again.push({a:sw.id,b:o})});
     EV.filter(function(e){return e.upcoming}).forEach(reseat);S.su.done=sw.id;S.su.who='';S.su.form={};toast('Answers saved. Seating answers are now flags on the profile, and upcoming tables were re-checked.');render()}
+  else if(a==='insubmit')inSubmit();
+  else if(a==='inagain'){IN={f:{},done:false};render()}
   else if(a==='svagain'){S.su.done='';S.su.who='';S.su.form={};render()}
-  else if(a==='svsend'){var sev2=evById[S.su.ev],sr=attendees(sev2).filter(function(m){return m.email&&!m.opt});if(LIMIT-S.sentToday<sr.length){toast('That is '+sr.length+' emails and only '+(LIMIT-S.sentToday)+' are left today on the free plan.');return}
-    S.sentToday+=sr.length;sr.forEach(function(m){var tk=priorAtt(m,sev2)?'survey_repeat':'survey_first';logOne({name:fullName(m),email:m.email,mid:m.id},merge(TPL[tk].sub,m,sev2),'Survey: '+sev2.label,[],{campSub:merge(TPL[tk].sub,{first:'(first name)'},sev2)})});S.mt='log';toast('Queued the survey to '+sr.length+' guests. First-time guests get one version, returning guests the other. Demo only.');go('email')}
+  else if(a==='svsend')svSendModal();
+  else if(a==='svsendgo'){var sev2=evById[S.su.ev],sr=attendees(sev2).filter(function(m){return m.email&&!m.opt});if(LIMIT-S.sentToday<sr.length){toast('That is '+sr.length+' emails and only '+(LIMIT-S.sentToday)+' are left today on the free plan.');return}
+    closeModal();S.sentToday+=sr.length;sr.forEach(function(m){var tk=priorAtt(m,sev2)?'survey_repeat':'survey_first';logOne({name:fullName(m),email:m.email,mid:m.id},merge(TPL[tk].sub,m,sev2),'Survey: '+sev2.label,[],{campSub:merge(TPL[tk].sub,{first:'(first name)'},sev2)})});S.mt='log';toast('Queued the survey to '+sr.length+' guests. First-time guests get one version, returning guests the other. Demo only.');go('email')}
+  else if(a==='unop')unopModal();
+  else if(a==='unopgo'){var uc=$('#unopc').value,ur=unopened(uc);if(!ur.length){toast('Everyone on that email has opened it or cannot be resent.');return}if(LIMIT-S.sentToday<ur.length){toast('That is '+ur.length+' emails and only '+(LIMIT-S.sentToday)+' are left today on the free plan.');return}var un=0;ur.forEach(function(r){if(resendRow(r)==='ok')un++});S.sentToday+=un;S.lg.camp=uc;S.lg.page=0;closeModal();toast('Queued '+un+' resends to people who had not opened it. Demo only, nothing was sent.');render()}
   else if(a==='svapprove'){var Qk=SVQ[t.getAttribute('data-k')];Qk.status=Qk.status==='Approved'?'Draft':'Approved';render()}
   else if(a==='tplok'){var tk2=t.getAttribute('data-k');TPL[tk2].status=TPL[tk2].status==='Approved'?'Draft':'Approved';render();var dd=$('[data-tk="'+tk2+'"] details');if(dd)dd.open=true}
   else if(a==='tpluse'){S.mail.tpl=t.getAttribute('data-k');S.mail.touched=false;S.mt='compose';render()}
@@ -899,6 +944,8 @@ document.addEventListener('change',function(e){
   if(t.id==='pfs'){S.pf.st=t.value;render();return}
   if(t.id==='tfc'){S.tf=t.value;render();return}
   if(t.id==='suev'){S.su.ev=t.value;S.su.who='';S.su.form={};render();return}
+  if(t.hasAttribute('data-in')){var ik=t.getAttribute('data-in');IN.f[ik]=t.type==='checkbox'?t.checked:t.value;if(t.tagName==='SELECT')render();return}
+  if(t.hasAttribute('data-msk')){var mk2=t.getAttribute('data-msk'),arr=fm()[mk2],ix=arr.indexOf(t.value);if(t.checked&&ix<0)arr.push(t.value);if(!t.checked&&ix>=0)arr.splice(ix,1);msSync(mk2);return}
   if(t.id==='suwho'){S.su.who=t.value;S.su.form={};render();return}
   if(t.hasAttribute('data-sf')){fm()[t.getAttribute('data-sf')]=t.value;return}
   if(t.hasAttribute('data-auto')){var ce8=CE();ce8.auto=t.checked;if(t.checked)recommend(ce8);render();return}
@@ -927,10 +974,12 @@ document.addEventListener('change',function(e){
   if(t.hasAttribute('data-dlc')){var c=t.getAttribute('data-dlc'),j=S.dl.cols.indexOf(c);if(t.checked&&j<0)S.dl.cols.push(c);if(!t.checked&&j>=0)S.dl.cols.splice(j,1);S.dl.cols.sort(function(a,b){return DLCOLS.map(function(x){return x[0]}).indexOf(a)-DLCOLS.map(function(x){return x[0]}).indexOf(b)});render();return}
   if(t.hasAttribute('data-dlo')){S.dl.opt=t.checked;render();return}
   if(t.hasAttribute('data-mf')){var f=t.getAttribute('data-mf');S.mail[f]=t.value;if(f==='tpl')S.mail.touched=false;render();return}
+  if(t.id==='unopc'){$('#unopl').innerHTML=unopList(t.value);return}
   if(t.id==='cmtpl'){composeFill(t.value);return}
   if(t.hasAttribute('data-move')){var ce10=CE();ce10.seat[t.getAttribute('data-move')]=t.value;if(ce10.auto){ce10.auto=false;toast('Moved by hand, so automatic assignment is off for this event. Press Re-run to turn it back on.')}render();return}
 });
 document.addEventListener('input',function(e){var t=e.target;
+  if(t.hasAttribute('data-in')&&t.type!=='checkbox'&&t.tagName!=='SELECT')IN.f[t.getAttribute('data-in')]=t.value;
   if(t.id==='q'){S.q=t.value;var pos=t.selectionStart;var tb=$('#sheet tbody');var list=filtered();tb.innerHTML=list.map(rowHtml).join('');var c=$('.cnt');if(c)c.textContent=list.length+' of '+M.length+' shown. Change anything in the grid and it saves.'}
   if(t.id==='lq'){S.lg.q=t.value;S.lg.page=0;var L2=logRows();$('#logbody').innerHTML=L2.html;$('#lbtns').innerHTML=logTools(L2);$('#lpager').innerHTML=logPager(L2)}
   if(t.id==='pq'){S.pf.q=t.value;var pr=duesRows();$('#paybody').innerHTML=pr.map(duesRowHtml).join('');$('#pcnt').textContent=pr.length+' members'}

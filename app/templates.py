@@ -50,10 +50,10 @@ T=[
 # ---------------- Surveys ----------------
 ('survey_first','Surveys','Survey: first-time guests','Sent the morning after to guests who came for the first time.','First-time attendees',
  'How was your first Women Who Lead dinner, {first_name}?',
- 'Hi {first_name},\n\nThank you for joining us at {event_name}. It would help us to hear how your first dinner went. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}'+W),
+ 'Hi {first_name},\n\nThank you for joining us at {event_name}. It would help us to hear how your first dinner went. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only our admin team sees them, and they are used only to plan seating.\n\n{survey_link}'+W),
 ('survey_repeat','Surveys','Survey: returning guests','Sent the morning after to guests who have been to a dinner before.','Returning attendees',
  'How did {event_name} compare, {first_name}?',
- 'Hi {first_name},\n\nThank you for joining us again at {event_name}. We would like to know how this one compared with the dinners you have been to before. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}'+W),
+ 'Hi {first_name},\n\nThank you for joining us again at {event_name}. We would like to know how this one compared with the dinners you have been to before. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only our admin team sees them, and they are used only to plan seating.\n\n{survey_link}'+W),
 ('survey_nudge','Surveys','Survey reminder','Sent once, three days later, to guests who have not answered.','Attendees who have not responded',
  'Two minutes for {event_name}?',
  'Hi {first_name},\n\nA quick reminder about the short survey for {event_name}. Your answers shape who we seat you with next time.\n\n{survey_link}'+W),
@@ -111,20 +111,20 @@ keys=['key','cat','n','when','to','sub','body']
 TPL=[dict(zip(keys,t)) for t in T]
 for t in TPL:t['status']='Draft'
 SVQ={
- 'first':{'title':'First-time guests','intro':'Thank you for joining us. Your answers about seating are confidential. Only Jamie and Gail see them.','qs':[
+ 'first':{'title':'First-time guests','intro':'Thank you for joining us. Your answers about seating are confidential. Only our admin team sees them.','qs':[
   {'k':'heard','t':'How did you hear about Women Who Lead?','kind':'pick','opts':['A member introduced me','Jamie','LinkedIn','Luma','Another event','Somewhere else']},
   {'k':'welcome','t':'How welcome did you feel?','kind':'scale','lo':'Not at all','hi':'Very welcome'},
   {'k':'likely','t':'How likely are you to join us again?','kind':'pick','opts':['Definitely','Probably','Not sure','Unlikely']},
-  {'k':'avoid','t':'Is there anyone you would rather not sit with at future dinners?','kind':'people','note':'Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating.'},
+  {'k':'avoid','t':'Is there anyone you would rather not sit with at future dinners?','kind':'people','note':'Confidential. Never shown to other guests. Only our admin team sees this, and it is used only to plan seating.'},
   {'k':'again','t':'Is there anyone you would like to sit with again?','kind':'people','note':''},
-  {'k':'comment','t':'Anything we should know, or change?','kind':'text'}]},
- 'repeat':{'title':'Returning guests','intro':'Thank you for joining us again. Your answers about seating are confidential. Only Jamie and Gail see them.','qs':[
+  {'k':'comment','t':'Any other feedback or comments?','kind':'text'}]},
+ 'repeat':{'title':'Returning guests','intro':'Thank you for joining us again. Your answers about seating are confidential. Only our admin team sees them.','qs':[
   {'k':'cmp','t':'Compared with previous Women Who Lead events, this one:','kind':'cmp','opts':[['Exceeded','Exceeded my expectations'],['Met','Met my expectations'],['Neutral','Felt about the same, neither better nor worse'],['Disappointed','Disappointed me']]},
   {'k':'convo','t':'How was the conversation at your table?','kind':'scale','lo':'Flat','hi':'Great'},
   {'k':'mix','t':'The mix of people at your table was:','kind':'pick','opts':['Too similar','Just right','Too different']},
-  {'k':'avoid','t':'Is there anyone you would rather not sit with at future dinners?','kind':'people','note':'Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating.'},
+  {'k':'avoid','t':'Is there anyone you would rather not sit with at future dinners?','kind':'people','note':'Confidential. Never shown to other guests. Only our admin team sees this, and it is used only to plan seating.'},
   {'k':'again','t':'Is there anyone you would like to sit with again?','kind':'people','note':''},
-  {'k':'comment','t':'Anything we should know, or change?','kind':'text'}]}}
+  {'k':'comment','t':'Any other feedback or comments?','kind':'text'}]}}
 open('templates.js','w').write('var TPL0=%s;\nvar SVQ0=%s;\n'%(json.dumps(TPL,ensure_ascii=False),json.dumps(SVQ,ensure_ascii=False)))
 print(len(TPL),'templates')
 # markdown for the approval doc

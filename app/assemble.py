@@ -53,6 +53,7 @@ body=f'''<body>
   <div class="sp"></div>
   <div class="nbox mem">What members see</div>
   <a data-nav="pay" href="#pay">Member payment page</a>
+  <a data-nav="register" href="#register">First-time attendee form</a>
   <a data-nav="survey/first" href="#survey/first">First-time survey</a>
   <a data-nav="survey/returning" href="#survey/returning">Returning survey</a>
 </nav>

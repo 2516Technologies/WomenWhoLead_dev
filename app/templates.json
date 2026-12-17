@@ -147,7 +147,7 @@
    "when": "Sent the morning after to guests who came for the first time.",
    "to": "First-time attendees",
    "sub": "How was your first Women Who Lead dinner, {first_name}?",
-   "body": "Hi {first_name},\n\nThank you for joining us at {event_name}. It would help us to hear how your first dinner went. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
+   "body": "Hi {first_name},\n\nThank you for joining us at {event_name}. It would help us to hear how your first dinner went. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only our admin team sees them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
    "status": "Draft"
   },
   {
@@ -157,7 +157,7 @@
    "when": "Sent the morning after to guests who have been to a dinner before.",
    "to": "Returning attendees",
    "sub": "How did {event_name} compare, {first_name}?",
-   "body": "Hi {first_name},\n\nThank you for joining us again at {event_name}. We would like to know how this one compared with the dinners you have been to before. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only Jamie and Gail see them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
+   "body": "Hi {first_name},\n\nThank you for joining us again at {event_name}. We would like to know how this one compared with the dinners you have been to before. It takes two minutes.\n\nYour answers about who you would rather not sit with are confidential. Only our admin team sees them, and they are used only to plan seating.\n\n{survey_link}\n\nWarmly,\nJamie",
    "status": "Draft"
   },
   {
@@ -324,7 +324,7 @@
  "svq": {
   "first": {
    "title": "First-time guests",
-   "intro": "Thank you for joining us. Your answers about seating are confidential. Only Jamie and Gail see them.",
+   "intro": "Thank you for joining us. Your answers about seating are confidential. Only our admin team sees them.",
    "qs": [
     {
      "k": "heard",
@@ -361,7 +361,7 @@
      "k": "avoid",
      "t": "Is there anyone you would rather not sit with at future dinners?",
      "kind": "people",
-     "note": "Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating."
+     "note": "Confidential. Never shown to other guests. Only our admin team sees this, and it is used only to plan seating."
     },
     {
      "k": "again",
@@ -371,14 +371,14 @@
     },
     {
      "k": "comment",
-     "t": "Anything we should know, or change?",
+     "t": "Any other feedback or comments?",
      "kind": "text"
     }
    ]
   },
   "repeat": {
    "title": "Returning guests",
-   "intro": "Thank you for joining us again. Your answers about seating are confidential. Only Jamie and Gail see them.",
+   "intro": "Thank you for joining us again. Your answers about seating are confidential. Only our admin team sees them.",
    "qs": [
     {
      "k": "cmp",
@@ -424,7 +424,7 @@
      "k": "avoid",
      "t": "Is there anyone you would rather not sit with at future dinners?",
      "kind": "people",
-     "note": "Confidential. Never shown to other guests. Only Jamie and Gail see this, and it is used only to plan seating."
+     "note": "Confidential. Never shown to other guests. Only our admin team sees this, and it is used only to plan seating."
     },
     {
      "k": "again",
@@ -434,7 +434,7 @@
     },
     {
      "k": "comment",
-     "t": "Anything we should know, or change?",
+     "t": "Any other feedback or comments?",
      "kind": "text"
     }
    ]

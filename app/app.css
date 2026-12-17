@@ -199,3 +199,13 @@ details.more[open]>summary::before{transform:rotate(90deg)}
 .flagbox ul{margin:0;padding-left:16px}.flagbox li{margin:2px 0}
 .col.flagged{border:2px solid #C0392B;box-shadow:0 0 0 3px #FDE8E5}
 .flagbox li b{display:inline;font-family:inherit;font-weight:800}
+
+details.ms{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:2px 0}
+details.ms summary{cursor:pointer;padding:10px 12px}
+.mslist{max-height:220px;overflow:auto;padding:4px 12px 8px}
+.mslist label{display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer}
+.mslist>div{padding:4px 0}
+.why{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:13.5px}
+.why input,.why select,.why textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;font:inherit}
+.why textarea{min-height:56px}
+.chk{display:flex;gap:10px;align-items:center}
