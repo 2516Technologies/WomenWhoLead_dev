@@ -5,7 +5,7 @@ var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){r
 var toastT;function toast(t){var e=$('#toast');e.textContent=t;e.className='toast show';clearTimeout(toastT);toastT=setTimeout(function(){e.className='toast'},4200)}
 var sel=function(opts,val,attrs,blank){var o='<select '+attrs+'>';if(blank!==false)o+='<option value=""'+(val?'':' selected')+'>'+(blank||'')+'</option>';opts.forEach(function(x){var v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;o+='<option value="'+esc(v)+'"'+(String(v)===String(val)?' selected':'')+'>'+esc(l)+'</option>'});if(val&&opts.map(function(x){return Array.isArray(x)?x[0]:x}).indexOf(val)<0)o+='<option value="'+esc(val)+'" selected>'+esc(val)+'</option>';return o+'</select>'};
 var LOGO=function(){var i=$('.brand .mark img');return i?i.src:''};
-var V={},S={view:'members',jn:null};
+var V={},S={view:'overview',jn:null};
 
 /* ---------- first-time registration (public) ---------- */
 V.join=function(){
@@ -161,9 +161,47 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
 document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t.getAttribute)return;if(t.getAttribute('data-lvf'))lvAct(document.querySelector('[data-lv="'+(LV.step==='code'?'verify':'request')+'"]'));else if(/^(open|edit)$/.test(t.getAttribute('data-lv')))lvAct(t)});
 document.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-lvf');if(k)LV[k]=e.target.value});
 /* ---------- screens ---------- */
+function lvStats(){
+  var d=LV.data,by={},now=Date.now(),seen={};
+  d.registrations.forEach(function(r){(by[r.event_id]=by[r.event_id]||[]).push(r)});
+  var evs=d.events.filter(function(e){return !/template/i.test(e.name||'')}).map(function(e){
+    var regs=by[e.event_id]||[],came=lvGuests(e,regs).filter(function(r){return r.came});
+    came.forEach(function(r){seen[r.m?r.m.id:String(r.email||r.name).toLowerCase()]=r.m||{}});
+    return {e:e,regs:regs.length,came:came.length,past:Date.parse(e.start_at)<now};
+  });
+  return {up:evs.filter(function(x){return !x.past}),past:evs.filter(function(x){return x.past}).reverse(),people:Object.keys(seen).map(function(k){return seen[k]})};
+}
+function lvTable(head,rows){return '<div class="tw"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(c)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'}
+function lvCard(title,body){return '<div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:8px">'+title+'</h2>'+body+'</div>'}
+function lvSoon(title,lead){return lvHead(title,'Not live yet.')+lvCard('Nothing to show yet','<p class="lead" style="margin:0">'+lead+'</p>')}
 V.members=function(){return lvMembers()};
 V.events=function(){return lvEvents()};
-var TITLES={join:'New guest intake',members:'Members',events:'Events'};
+V.overview=function(){
+  var s=lvStats(),m=LV.data.members;
+  var kpi=function(l,v){return '<div class="kpi"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>'};
+  return lvHead('Overview','Live from your members and events.')+
+   '<div class="kpis">'+kpi('People in the Hub',m.length)+kpi('Previous attendees',s.people.length)+kpi('Members',m.filter(function(x){return x.member_type==='Member'}).length)+kpi('Upcoming events',s.up.length)+'</div>'+
+   lvCard('Upcoming events',s.up.length?lvTable(['Event','Date','Registered'],s.up.map(function(x){return [x.e.name,lvDay(x.e),x.regs]})):'<p class="sub">None.</p>')+
+   lvCard('Recent events',s.past.length?lvTable(['Event','Date','Attended'],s.past.slice(0,5).map(function(x){return [x.e.name,lvDay(x.e),x.came]})):'<p class="sub">None.</p>');
+};
+V.reports=function(){
+  var s=lvStats();
+  var group=function(key,label){var o={};s.people.forEach(function(m){var k=m[key]||'Not recorded';o[k]=(o[k]||0)+1});return lvCard('Attendees by '+label.toLowerCase(),lvTable([label,'People'],Object.keys(o).sort(function(a,b){return o[b]-o[a]}).map(function(k){return [k,o[k]]})))};
+  return lvHead('Reports','Counted from registrations and attendance on record.')+
+   lvCard('By event',lvTable(['Event','Date','Luma registrations','Attended'],s.past.map(function(x){return [x.e.name,lvDay(x.e),x.e.created_via==='luma'?x.regs:'Not on Luma',x.came]})))+
+   group('city','City')+group('industry','Industry');
+};
+V.payments=function(){return lvSoon('Dues and payments','Membership dues open in 2027. No payment provider is connected to the Hub, so there are no payments on record.')};
+V.email=function(){return lvSoon('Email','Composing and tracking email from the Hub has not been built. No sending history is stored here.')};
+V.surveys=function(){return lvSoon('Surveys','Guest surveys have not been built, so no answers have been collected.')};
+var soonPublic=function(t,p){return '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:24px;margin-bottom:6px">'+t+'</h1><p class="lead" style="margin:0">'+p+'</p></div>'};
+var PUB={
+  join:function(){return V.join()},
+  pay:function(){return soonPublic('Member payment page','Not live yet. Membership dues open in 2027.')},
+  'survey/first':function(){return soonPublic('First-time guest survey','Not live yet.')},
+  'survey/returning':function(){return soonPublic('Returning guest survey','Not live yet.')}
+};
+var TITLES={join:'New guest intake',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',pay:'Member payment page','survey/first':'First-time survey','survey/returning':'Returning survey'};
 function closeDrawer(){$('#drawer').className='drawer';$('#nav').className='nav';$('#scrim').className='scrim';$('#burger').setAttribute('aria-expanded','false')}
 function toggleNav(){var open=$('#nav').className.indexOf('open')<0;closeDrawer();if(open){$('#nav').className='nav open';$('#scrim').className='scrim open';$('#burger').setAttribute('aria-expanded','true')}}
 function render(){
@@ -172,9 +210,9 @@ function render(){
   $('#nMembers').textContent=data?data.length:'';
   $('#tbTitle').textContent=TITLES[S.view];
   $('#app').className='app'+(join?' mm':'');
-  $('#view').innerHTML=join?V.join():data?V[S.view]():LV.busy&&!LV.err&&LV.step==='email'&&!LV.email?'<p class="sub">Loading...</p>':lvSign();
+  $('#view').innerHTML=PUB[S.view]?PUB[S.view]():data?V[S.view]():LV.busy&&!LV.err&&LV.step==='email'&&!LV.email?'<p class="sub">Loading...</p>':lvSign();
 }
-function route(){var v=location.hash.slice(1).split('/')[0];S.view=TITLES[v]?v:'members';closeDrawer();render();var m=$('.main');if(m)m.scrollTop=0}
+function route(){var h=location.hash.slice(1),v=TITLES[h]?h:h.split('/')[0];S.view=TITLES[v]?v:'overview';closeDrawer();render();var m=$('.main');if(m)m.scrollTop=0}
 function submitJoin(){
   var jf=S.jn.f,jp={};var oth=function(k){return jf[k]==='Other'?(jf[k+'Other']||''):jf[k]},dd=(jf.diet||[]).map(function(x){return x==='Other'?(jf.dietOther||'Other'):x});var need=[['first','Add your first name.'],['last','Add your last name.'],['email','Add your email.'],['company','Add your company name.'],['size','Add your company size.'],['title','Add your role or title.'],['city','Choose your city.'],['ref','Choose who referred you.'],['industry','Choose your industry.'],['release','Answer the media release question.'],['linkedin','Add your LinkedIn profile.'],['news','Answer the newsletter question.']];for(var ni=0;ni<need.length;ni++){if(!jf[need[ni][0]]){S.jn.err=need[ni][1];render();return}}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(jf.email.trim())){S.jn.err='Check your email address.';render();return}if(!dd.length){S.jn.err='Choose your dietary restrictions, or NONE.';render();return}if(['city','ref','industry'].some(function(k){return jf[k]==='Other'&&!(jf[k+'Other']||'').trim()})){S.jn.err='Please fill in the Other answer.';render();return}if(!jf.terms){S.jn.err='Please accept the non-solicitation terms.';render();return}
     jp.first=jf.first;jp.last=jf.last;jp.email=jf.email.trim();jp.a={company:jf.company,size:jf.size,title:jf.title,city:oth('city'),ref:oth('ref'),diet:dd.join(', '),industry:oth('industry'),release:jf.release,terms:'Accepted',linkedin:jf.linkedin,insta:jf.insta||'',news:jf.news};

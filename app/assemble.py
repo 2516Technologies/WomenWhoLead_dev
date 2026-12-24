@@ -44,10 +44,18 @@ body=f'''<body>
   <button class="nav-close" data-act="close" aria-label="Close menu">&times;</button>
   <div class="brand"><div class="mark"><img alt="Women Who Lead logo" src="{b64}"></div><div><b>Women Who Lead</b><span>Member Hub</span></div></div>
   <a class="hubback" href="https://2516technologies.github.io/JForce-App-Hub/" target="_blank" rel="noopener">&larr; Back to Homepage</a>
+  <a data-nav="overview" href="#overview">Overview</a>
   <a data-nav="members" href="#members">Members <small id="nMembers"></small></a>
   <a data-nav="events" href="#events">Events</a>
+  <a data-nav="payments" href="#payments">Dues and payments</a>
+  <a data-nav="email" href="#email">Email</a>
+  <a data-nav="surveys" href="#surveys">Surveys</a>
+  <a data-nav="reports" href="#reports">Reports</a>
   <div class="sp"></div>
-  <div class="nbox mem">What guests see</div>
+  <div class="nbox mem">What members see</div>
+  <a data-nav="pay" href="#pay">Member payment page</a>
+  <a data-nav="survey/first" href="#survey/first">First-time survey</a>
+  <a data-nav="survey/returning" href="#survey/returning">Returning survey</a>
   <a data-nav="join" href="#join">New guest intake</a>
 </nav>
 <main class="main"><div class="wrap" id="view"></div></main>
