@@ -1371,7 +1371,7 @@ function lvDone(msg){LV.busy=false;LV.err=msg||'';render()}
 function lvLoad(){return lvCall({action:'data',access_token:LV.tok}).then(function(d){LV.data=d;LV.step='email';LV.code='';lvDone()})}
 function lvSession(s){LV.tok=s.access_token;lvStore(s.refresh_token);return lvLoad()}
 function lvResume(){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(e){}if(!r||LV.busy)return;LV.busy=true;render();lvCall({action:'refresh',refresh_token:r}).then(lvSession).catch(function(e){if(e.status===401)lvStore('');lvDone()})}
-function lvDay(e){try{return new Date(e.start_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:e.timezone||'America/New_York'})}catch(x){return String(e.start_at).slice(0,10)}}
+function lvDay(e){try{return new Date(e.start_at).toLocaleDateString('en-US',{month:'short',day:e.date_precision==='month'?undefined:'numeric',year:'numeric',timeZone:e.timezone||'America/New_York'})}catch(x){return String(e.start_at).slice(0,10)}}
 function lvSign(){
   var code=LV.step==='code';
   return '<div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:4px">Live data</h2><p class="lead">'+(code?'If that address is an admin, a code is on its way. Enter it here.':'Admins: sign in to see real members, events and guests. Everything below is demo data.')+'</p>'+
@@ -1380,12 +1380,13 @@ function lvSign(){
    (LV.err?'<p class="bn warn" style="margin:10px 0 0">'+esc(LV.err)+'</p>':'')+'</div>';
 }
 function lvEvents(){
-  var d=LV.data,by={},now=Date.now();
+  var d=LV.data,by={},now=Date.now(),ticked={};
+  d.attendance.forEach(function(a){ticked[a.event_id]=(ticked[a.event_id]||0)+1});
   d.registrations.forEach(function(r){(by[r.event_id]=by[r.event_id]||[]).push(r)});
   var evs=d.events.filter(function(e){return !/template/i.test(e.name||'')});
   var row=function(e){
     var g=by[e.event_id]||[],n=function(s){return g.filter(function(r){return r.approval_status===s}).length},came=g.filter(function(r){return r.checked_in_at}).length,open=LV.open===e.event_id;
-    var h='<div class="evrow" data-lv="open" data-ev="'+esc(e.event_id)+'" role="button" tabindex="0" aria-expanded="'+open+'"><div class="t"><b>'+esc(e.name)+'</b><span class="sub">'+esc(lvDay(e))+' · '+g.length+' registered · '+n('approved')+' approved · '+n('pending_approval')+' pending · '+came+' checked in</span></div><span class="pill good">'+(open?'Hide':'Guests')+'</span></div>';
+    var h='<div class="evrow" data-lv="open" data-ev="'+esc(e.event_id)+'" role="button" tabindex="0" aria-expanded="'+open+'"><div class="t"><b>'+esc(e.name)+'</b><span class="sub">'+esc(lvDay(e))+(e.created_via==='luma'?' · '+g.length+' registered · '+n('approved')+' approved · '+n('pending_approval')+' pending · '+came+' checked in':' · Not on Luma')+(ticked[e.event_id]?' · '+ticked[e.event_id]+' marked attended':'')+'</span></div>'+(e.created_via==='luma'?'<span class="pill good">'+(open?'Hide':'Guests')+'</span>':'')+'</div>';
     if(!open)return h;
     if(!g.length)return h+'<p class="sub" style="margin:6px 0 12px">No registrations yet.</p>';
     return h+'<div class="tw" style="margin:6px 0 14px"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Checked in</th><th>Answers</th></tr></thead><tbody>'+g.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).map(function(r){
@@ -1394,7 +1395,7 @@ function lvEvents(){
   };
   var up=evs.filter(function(e){return Date.parse(e.start_at)>=now}),past=evs.filter(function(e){return Date.parse(e.start_at)<now}).reverse();
   var synced=d.events.map(function(e){return Date.parse(e.synced_at)||0}).reduce(function(a,b){return Math.max(a,b)},0);
-  return '<div class="top"><div><h1>Events</h1><p>From Luma, updated '+esc(synced?new Date(synced).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never')+'. Signed in as '+esc(d.who)+'.</p></div></div>'+
+  return '<div class="top"><div><h1>Events</h1><p>Luma data updated '+esc(synced?new Date(synced).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never')+'. Signed in as '+esc(d.who)+'.</p></div></div>'+
    '<div class="btns" style="margin-bottom:12px"><button class="btn ghost" data-lv="reload">Refresh</button><button class="btn ghost" data-lv="out">Sign out</button></div>'+(LV.err?'<p class="bn warn">'+esc(LV.err)+'</p>':'')+
    '<div class="card" style="margin-bottom:16px"><h2>Upcoming events</h2>'+(up.map(row).join('')||'<p class="sub">None.</p>')+'</div>'+
    '<div class="card" style="margin-bottom:16px"><h2>Past events</h2>'+(past.map(row).join('')||'<p class="sub">None.</p>')+'</div>';
@@ -1402,22 +1403,23 @@ function lvEvents(){
 var LM={q:'',city:'All',att:'All'};
 function lvHead(title,sub){return '<div class="top"><div><h1>'+title+'</h1><p>'+sub+' Signed in as '+esc(LV.data.who)+'.</p></div></div>'+
    '<div class="btns" style="margin-bottom:12px"><button class="btn ghost" data-lv="reload">Refresh</button><button class="btn ghost" data-lv="out">Sign out</button></div>'+(LV.err?'<p class="bn warn">'+esc(LV.err)+'</p>':'')}
+function lvTitle(e){return String(e.name||'').replace(/^Women Who Lead:\s*/,'')+' ('+lvDay(e)+')'}
 function lvPeople(){
-  var d=LV.data,att={},ev={},luma={},came={},evName={},now=LM.q.toLowerCase(),q=now;
-  d.attendance.forEach(function(a){(att[a.member_id]=att[a.member_id]||{})[a.event_label]=1;ev[a.event_label]=a.event_month});
-  d.events.forEach(function(e){evName[e.event_id]=e.name+' ('+lvDay(e)+')'});
-  d.registrations.forEach(function(r){var k=String(r.email||'').toLowerCase();if(!k)return;luma[k]=(luma[k]||0)+1;if(r.checked_in_at&&evName[r.event_id])(came[k]=came[k]||[]).push(evName[r.event_id])});
-  var evs=Object.keys(ev).sort(function(a,b){return ev[a]<ev[b]?-1:1});
-  var attended=function(m){var a=att[m.id]||{};return evs.filter(function(e){return a[e]}).concat(came[String(m.email||'').toLowerCase()]||[])};
+  var d=LV.data,att={},luma={},came={},byEv={},q=LM.q.toLowerCase(),now=Date.now();
+  d.attendance.forEach(function(a){(att[a.member_id]=att[a.member_id]||{})[a.event_id]=1});
+  d.events.forEach(function(e){byEv[e.event_id]=e});
+  d.registrations.forEach(function(r){var k=String(r.email||'').toLowerCase();if(!k)return;luma[k]=(luma[k]||0)+1;if(r.checked_in_at)(came[k]=came[k]||{})[r.event_id]=1});
+  var evs=d.events.filter(function(e){return Date.parse(e.start_at)<now&&!/template/i.test(e.name||'')});
+  var attended=function(m){var a=att[m.id]||{},c=came[String(m.email||'').toLowerCase()]||{};return evs.filter(function(e){return a[e.event_id]||c[e.event_id]}).map(lvTitle)};
   var list=d.members.filter(function(m){
     if(q&&[m.first_name,m.last_name,m.company,m.email].join(' ').toLowerCase().indexOf(q)<0)return false;
     if(LM.city!=='All'&&m.city!==LM.city)return false;
     if(LM.att==='opted')return m.opted_out;
     if(LM.att==='any')return attended(m).length>0;
     if(LM.att==='never')return !attended(m).length;
-    return LM.att==='All'||!!(att[m.id]||{})[LM.att];
+    return LM.att==='All'||!!(att[m.id]||{})[LM.att]||!!(came[String(m.email||'').toLowerCase()]||{})[LM.att];
   }).sort(function(a,b){return String(a.last_name||'\uffff').localeCompare(String(b.last_name||'\uffff'))||String(a.first_name||'').localeCompare(String(b.first_name||''))});
-  return {list:list,att:att,evs:evs,luma:luma,attended:attended};
+  return {list:list,att:att,evs:evs,luma:luma,came:came,attended:attended};
 }
 function lvRows(p){
   return p.list.map(function(m){
@@ -1433,14 +1435,13 @@ var LVF=[['first_name','First name'],['last_name','Last name'],['email','Email']
 var LE=null;
 function lvEdit(id){
   var m=id?LV.data.members.filter(function(x){return x.id===id})[0]:{member_type:'Prospect'};if(!m)return;
-  var p=lvPeople(),a=p.att[m.id]||{},luma=id?p.attended(m).filter(function(e){return p.evs.indexOf(e)<0}):[];
+  var p=lvPeople(),a=p.att[m.id]||{},c=(id&&p.came[String(m.email||'').toLowerCase()])||{};
   LE={m:m,a:a};
   $('#drawer').innerHTML='<button class="x" data-act="close" aria-label="Close">&times;</button><h3>'+(id?esc([m.first_name,m.last_name].filter(Boolean).join(' ')):'New person')+'</h3><div class="fg" style="margin-top:12px">'+
     LVF.map(function(f){return '<label>'+f[1]+'<input data-le="'+f[0]+'" type="'+(f[0]==='email'?'email':'text')+'" value="'+esc(m[f[0]]||'')+'"></label>'}).join('')+
     '<label>Type<select data-le="member_type">'+['Prospect','Member'].map(function(t){return '<option'+(m.member_type===t?' selected':'')+'>'+t+'</option>'}).join('')+'</select></label>'+
     '<label class="wide"><span>Opted out</span><span style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto" data-le="opted_out"'+(m.opted_out?' checked':'')+'> Do not email</span></label></div>'+
-    '<div class="sec">Events attended</div><div class="attgrid">'+p.evs.map(function(e){return '<label class="chk"><input type="checkbox" data-lev="'+esc(e)+'"'+(a[e]?' checked':'')+'> '+esc(e)+'</label>'}).join('')+'</div>'+
-    (luma.length?'<p class="sub">Checked in on Luma: '+esc(luma.join('; '))+'</p>':'')+
+    '<div class="sec">Events attended</div><div class="attgrid">'+p.evs.map(function(e){var v=e.event_id;return c[v]&&!a[v]?'<label class="chk"><input type="checkbox" checked disabled> '+esc(lvTitle(e))+' · Luma check-in</label>':'<label class="chk"><input type="checkbox" data-lev="'+esc(v)+'"'+(a[v]?' checked':'')+'> '+esc(lvTitle(e))+'</label>'}).join('')+'</div>'+
     '<p class="bn warn" id="lverr" hidden></p><div class="btns" style="margin-top:14px"><button class="btn" data-lv="save">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>';
   $('#drawer').scrollTop=0;$('#drawer').className='drawer open';$('#scrim').className='scrim open';
 }
@@ -1462,7 +1463,7 @@ function lvMembers(){
   return lvHead('Members','Click a name to edit.')+
    '<div class="tools"><input data-lm="q" type="search" placeholder="Search name, company, email" aria-label="Search" value="'+esc(LM.q)+'">'+
    '<select data-lm="city" aria-label="City">'+opt([['All','All cities']].concat(cities.map(function(c){return [c,c]})),LM.city)+'</select>'+
-   '<select data-lm="att" aria-label="Attendance">'+opt([['All','Everyone'],['any','Previous attendees'],['never','No event on record'],['opted','Opted out']].concat(p.evs.map(function(e){return [e,'Attended '+e]})),LM.att)+'</select></div>'+
+   '<select data-lm="att" aria-label="Attendance">'+opt([['All','Everyone'],['any','Previous attendees'],['never','No event on record'],['opted','Opted out']].concat(p.evs.map(function(e){return [e.event_id,'Attended '+lvTitle(e)]})),LM.att)+'</select></div>'+
    '<div class="btns" style="margin-bottom:8px;align-items:center"><button class="btn" data-lv="new">Add person</button><span class="sub" id="lmcount">'+lvCount(p)+'</span></div><div class="sheet"><table><thead><tr><th class="n">Name</th><th>Type</th><th>Events attended</th><th>Email</th><th>Company</th><th>Role</th><th>City</th><th>Referred by</th><th>Industry</th>'+
    '<th>Luma sign-ups</th><th>Segment</th><th>Status</th></tr></thead><tbody id="lmbody">'+lvRows(p)+'</tbody></table></div>';
 }
