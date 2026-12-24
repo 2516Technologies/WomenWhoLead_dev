@@ -1029,40 +1029,68 @@ var LM={q:'',city:'All',att:'All'};
 function lvHead(title,sub){return '<div class="top"><div><h1>'+title+'</h1><p>'+sub+' Signed in as '+esc(LV.data.who)+'.</p></div></div>'+
    '<div class="btns" style="margin-bottom:12px"><button class="btn ghost" data-lv="reload">Refresh</button><button class="btn ghost" data-lv="out">Sign out</button></div>'+(LV.err?'<p class="bn warn">'+esc(LV.err)+'</p>':'')}
 function lvPeople(){
-  var d=LV.data,att={},ev={},luma={};
+  var d=LV.data,att={},ev={},luma={},came={},evName={},now=LM.q.toLowerCase(),q=now;
   d.attendance.forEach(function(a){(att[a.member_id]=att[a.member_id]||{})[a.event_label]=1;ev[a.event_label]=a.event_month});
-  d.registrations.forEach(function(r){var k=String(r.email||'').toLowerCase();if(k)luma[k]=(luma[k]||0)+1});
-  var evs=Object.keys(ev).sort(function(a,b){return ev[a]<ev[b]?-1:1}),q=LM.q.toLowerCase();
+  d.events.forEach(function(e){evName[e.event_id]=e.name+' ('+lvDay(e)+')'});
+  d.registrations.forEach(function(r){var k=String(r.email||'').toLowerCase();if(!k)return;luma[k]=(luma[k]||0)+1;if(r.checked_in_at&&evName[r.event_id])(came[k]=came[k]||[]).push(evName[r.event_id])});
+  var evs=Object.keys(ev).sort(function(a,b){return ev[a]<ev[b]?-1:1});
+  var attended=function(m){var a=att[m.id]||{};return evs.filter(function(e){return a[e]}).concat(came[String(m.email||'').toLowerCase()]||[])};
   var list=d.members.filter(function(m){
-    var a=att[m.id]||{};
     if(q&&[m.first_name,m.last_name,m.company,m.email].join(' ').toLowerCase().indexOf(q)<0)return false;
     if(LM.city!=='All'&&m.city!==LM.city)return false;
     if(LM.att==='opted')return m.opted_out;
-    if(LM.att==='any')return Object.keys(a).length>0;
-    if(LM.att==='never')return !Object.keys(a).length;
-    return LM.att==='All'||!!a[LM.att];
+    if(LM.att==='any')return attended(m).length>0;
+    if(LM.att==='never')return !attended(m).length;
+    return LM.att==='All'||!!(att[m.id]||{})[LM.att];
   }).sort(function(a,b){return String(a.last_name||'\uffff').localeCompare(String(b.last_name||'\uffff'))||String(a.first_name||'').localeCompare(String(b.first_name||''))});
-  return {list:list,att:att,evs:evs,luma:luma};
+  return {list:list,att:att,evs:evs,luma:luma,attended:attended};
 }
 function lvRows(p){
   return p.list.map(function(m){
-    var a=p.att[m.id]||{},td=function(v){return '<td class="ro">'+esc(v||'')+'</td>'};
-    return '<tr><td class="n" style="padding:6px 10px"><b>'+esc([m.first_name,m.last_name].filter(Boolean).join(' '))+'</b>'+(m.opted_out?' <span class="pill crit">Opted out</span>':'')+'</td>'+
-      td(m.email)+td(m.company)+td(m.role_title)+td(m.city)+td(m.referred_by)+td(m.industry)+
-      p.evs.map(function(e){return '<td class="c">'+(a[e]?'\u2713':'')+'</td>'}).join('')+
+    var went=p.attended(m),td=function(v){return '<td class="ro">'+esc(v||'')+'</td>'};
+    return '<tr><td class="n"><a class="nm" data-lv="edit" data-id="'+esc(m.id)+'" role="button" tabindex="0">'+esc([m.first_name,m.last_name].filter(Boolean).join(' ')||'(no name)')+'</a></td>'+
+      '<td class="ro"><span class="pill">'+esc(m.member_type)+'</span>'+(went.length?' <span class="pill good">Previous attendee</span>':'')+(m.opted_out?' <span class="pill crit">Opted out</span>':'')+'</td>'+
+      td(went.join('; '))+td(m.email)+td(m.company)+td(m.role_title)+td(m.city)+td(m.referred_by)+td(m.industry)+
       td(m.email?p.luma[m.email.toLowerCase()]:'')+td(m.segment)+td(m.status)+'</tr>';
   }).join('');
 }
 function lvCount(p){return p.list.length+' of '+LV.data.members.length+' shown'}
+var LVF=[['first_name','First name'],['last_name','Last name'],['email','Email'],['company','Company'],['role_title','Role'],['city','City'],['referred_by','Referred by'],['industry','Industry'],['segment','Segment'],['status','Status']];
+var LE=null;
+function lvEdit(id){
+  var m=id?LV.data.members.filter(function(x){return x.id===id})[0]:{member_type:'Prospect'};if(!m)return;
+  var p=lvPeople(),a=p.att[m.id]||{},luma=id?p.attended(m).filter(function(e){return p.evs.indexOf(e)<0}):[];
+  LE={m:m,a:a};
+  $('#drawer').innerHTML='<button class="x" data-act="close" aria-label="Close">&times;</button><h3>'+(id?esc([m.first_name,m.last_name].filter(Boolean).join(' ')):'New person')+'</h3><div class="fg" style="margin-top:12px">'+
+    LVF.map(function(f){return '<label>'+f[1]+'<input data-le="'+f[0]+'" type="'+(f[0]==='email'?'email':'text')+'" value="'+esc(m[f[0]]||'')+'"></label>'}).join('')+
+    '<label>Type<select data-le="member_type">'+['Prospect','Member'].map(function(t){return '<option'+(m.member_type===t?' selected':'')+'>'+t+'</option>'}).join('')+'</select></label>'+
+    '<label class="wide"><span>Opted out</span><span style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto" data-le="opted_out"'+(m.opted_out?' checked':'')+'> Do not email</span></label></div>'+
+    '<div class="sec">Events attended</div><div class="attgrid">'+p.evs.map(function(e){return '<label class="chk"><input type="checkbox" data-lev="'+esc(e)+'"'+(a[e]?' checked':'')+'> '+esc(e)+'</label>'}).join('')+'</div>'+
+    (luma.length?'<p class="sub">Checked in on Luma: '+esc(luma.join('; '))+'</p>':'')+
+    '<p class="bn warn" id="lverr" hidden></p><div class="btns" style="margin-top:14px"><button class="btn" data-lv="save">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>';
+  $('#drawer').scrollTop=0;$('#drawer').className='drawer open';$('#scrim').className='scrim open';
+}
+function lvErr(msg){var p=$('#lverr');if(p){p.textContent=msg;p.hidden=!msg}}
+function lvRenew(){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(e){}return lvCall({action:'refresh',refresh_token:r||''}).then(function(s){LV.tok=s.access_token;lvStore(s.refresh_token)})}
+function lvSave(){
+  if(!LE||LV.saving)return;
+  var fields={},add=[],remove=[],m=LE.m;
+  $$('[data-le]').forEach(function(i){var k=i.getAttribute('data-le'),v=i.type==='checkbox'?i.checked:i.value.trim(),was=i.type==='checkbox'?!!m[k]:(m[k]||'');if(v!==was)fields[k]=v});
+  $$('[data-lev]').forEach(function(i){var e=i.getAttribute('data-lev');if(i.checked&&!LE.a[e])add.push(e);if(!i.checked&&LE.a[e])remove.push(e)});
+  if(m.id&&!Object.keys(fields).length&&!add.length&&!remove.length){closeDrawer();return}
+  var send=function(){return lvCall({action:'save',access_token:LV.tok,id:m.id||'',fields:fields,add_events:add,remove_events:remove})};
+  LV.saving=true;lvErr('');
+  send().catch(function(e){if(e.status!==401)throw e;return lvRenew().then(send)}).then(function(){LV.saving=false;closeDrawer();toast('Saved.');return lvLoad()}).catch(function(e){LV.saving=false;lvErr(e.message)});
+}
 function lvMembers(){
   var p=lvPeople(),cities=LV.data.members.map(function(m){return m.city}).filter(function(c,i,all){return c&&all.indexOf(c)===i}).sort();
   var opt=function(list,cur){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')};
-  return lvHead('Members','The member list imported from the contact sheet. View only for now.')+
+  return lvHead('Members','Click a name to edit.')+
    '<div class="tools"><input data-lm="q" type="search" placeholder="Search name, company, email" aria-label="Search" value="'+esc(LM.q)+'">'+
    '<select data-lm="city" aria-label="City">'+opt([['All','All cities']].concat(cities.map(function(c){return [c,c]})),LM.city)+'</select>'+
-   '<select data-lm="att" aria-label="Attendance">'+opt([['All','Everyone'],['any','Attended any event'],['never','Never attended'],['opted','Opted out']].concat(p.evs.map(function(e){return [e,'Attended '+e]})),LM.att)+'</select></div>'+
-   '<p class="sub" id="lmcount">'+lvCount(p)+'</p><div class="sheet"><table><thead><tr><th class="n">Name</th><th>Email</th><th>Company</th><th>Role</th><th>City</th><th>Referred by</th><th>Industry</th>'+
-   p.evs.map(function(e){return '<th>'+esc(e)+'</th>'}).join('')+'<th>Luma sign-ups</th><th>Segment</th><th>Status</th></tr></thead><tbody id="lmbody">'+lvRows(p)+'</tbody></table></div>';
+   '<select data-lm="att" aria-label="Attendance">'+opt([['All','Everyone'],['any','Previous attendees'],['never','No event on record'],['opted','Opted out']].concat(p.evs.map(function(e){return [e,'Attended '+e]})),LM.att)+'</select></div>'+
+   '<div class="btns" style="margin-bottom:8px;align-items:center"><button class="btn" data-lv="new">Add person</button><span class="sub" id="lmcount">'+lvCount(p)+'</span></div><div class="sheet"><table><thead><tr><th class="n">Name</th><th>Type</th><th>Events attended</th><th>Email</th><th>Company</th><th>Role</th><th>City</th><th>Referred by</th><th>Industry</th>'+
+   '<th>Luma sign-ups</th><th>Segment</th><th>Status</th></tr></thead><tbody id="lmbody">'+lvRows(p)+'</tbody></table></div>';
 }
 var lvDemoMembers=V.members;
 V.members=function(){return LV.data&&LV.data.members?lvMembers():lvSign()+lvDemoMembers()};
@@ -1073,7 +1101,10 @@ function lvAct(t){
   var a=t.getAttribute('data-lv');
   if(a==='open'){var id=t.getAttribute('data-ev');LV.open=LV.open===id?'':id;render();return}
   if(a==='back'){LV.step='email';LV.code='';lvDone();return}
-  if(a==='out'){lvStore('');LV.data=null;LV.tok=null;LV.open='';lvDone();return}
+  if(a==='edit'){lvEdit(t.getAttribute('data-id'));return}
+  if(a==='new'){lvEdit('');return}
+  if(a==='save'){lvSave();return}
+  if(a==='out'){$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';lvDone();return}
   if(LV.busy)return;
   var fail=function(e){lvDone(e.message)};
   if(a==='reload'){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
@@ -1081,7 +1112,7 @@ function lvAct(t){
   if(a==='verify'){if(!LV.code.trim()){lvDone('Enter the code from the email.');return}LV.busy=true;LV.err='';render();lvCall({action:'verify',email:LV.email.trim(),code:LV.code}).then(lvSession).catch(fail)}
 }
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-lv]');if(t)lvAct(t)});
-document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t.getAttribute)return;if(t.getAttribute('data-lvf'))lvAct(document.querySelector('[data-lv="'+(LV.step==='code'?'verify':'request')+'"]'));else if(t.getAttribute('data-lv')==='open')lvAct(t)});
+document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t.getAttribute)return;if(t.getAttribute('data-lvf'))lvAct(document.querySelector('[data-lv="'+(LV.step==='code'?'verify':'request')+'"]'));else if(/^(open|edit)$/.test(t.getAttribute('data-lv')))lvAct(t)});
 document.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-lvf');if(k)LV[k]=e.target.value});
 window.__hub={XP:XP,TPL:TPL,SVQ:SVQ,SURV:SURV,payStatus:payStatus,duesRec:duesRec,tenure:tenure,evRoster:evRoster,flaggedTables:flaggedTables,CE:CE,tIds:tIds,tableFlags:tableFlags,reseat:reseat,tableCount:tableCount,SPON:SPON,spRows:spRows,isSponsor:isSponsor,spMember:spMember,LOG:LOG,PAY:PAY,SURV:SURV,logOne:logOne,logFiltered:logFiltered,resendRow:resendRow,repBody:repBody,overInd:overInd,S:S,M:M,EV:EV,P:P,FL:FL,NEXT:NEXT,recommend:recommend,syncSeats:syncSeats,pairInfo:pairInfo,conflictsIn:conflictsIn,at:at,render:render,go:go,audience:audience,dlRows:dlRows,simulate:simulate,approve:approve,openMember:openMember,byId:byId};
 var h0=location.hash.slice(1);apply(V[h0.split('/')[0]]?h0:'overview');render();if(S.view!=='join'&&S.view!=='pay'&&S.view!=='survey')lvResume();
