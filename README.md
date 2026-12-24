@@ -1,11 +1,10 @@
-# Women Who Lead Member Hub (demo)
+# Women Who Lead Member Hub
 
-Clickable demo of a custom member CRM for Women Who Lead. All 104 members, firms and figures are fictional; nothing sends email or moves money.
+Admin view of Women Who Lead members and events, plus the public first-time guest form (`#join`).
 
-- `index.html` is the full demo: a single self-contained page. Open it in a browser.
-- `app/` holds the current sources (`python3 app/assemble.py` rebuilds `index.html`). `build/` is the older base.
+- `index.html` is the whole site: a single page. It holds no member data. Admins sign in with an emailed code and records load from Supabase.
+- `#members` lists and edits members. `#events` shows Luma and non-Luma events with who registered and attended.
+- `#join` is public and is embedded on womenwholead.info/join.
+- `app/` holds the sources (`python3 app/assemble.py` rebuilds `index.html`). `build/` supplies the base styles and logo.
 
-Covers: member directory and profiles, Connections map (who sat with whom, requests, industries), Events with recommended dinner seating, Luma registrants not in the CRM, and a compose window that sends from donotreply@womenwholead.info.
-
-
-Also covers: dues and payments with follow-up emails, member-only dues page (#pay), first-time and returning guest surveys (#survey/first, #survey/returning), auto-seated upcoming events with flags, CSV download and email-to-me on every export, and a library of 32 email templates.
+The earlier clickable demo with fictional data is in the git history (commit 0d2766d).
