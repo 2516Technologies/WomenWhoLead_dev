@@ -812,7 +812,7 @@ function render(){
   $('#tbTitle').textContent=TITLES[S.view]||'';
   var keep=$('#view'),y=keep.scrollTop;
   var gv=S.view==='pay'||S.view==='survey'||S.view==='join';$('#app').className='app'+(gv?' mm':'');
-  $('#view').innerHTML=(S.view==='join'?'':gv?'<div class="demo"><b>'+(S.view==='pay'?'Member view':'Guest view')+'</b> This is the only screen '+(S.view==='pay'?'members':'guests')+' see. <a data-nav="overview" style="cursor:pointer;text-decoration:underline;margin-left:8px">Back to the admin</a></div>':'<div class="demo"><b>Demo</b> All members, firms and figures are fictional. Nothing here sends email or moves money. Email opens and bounces are simulated.</div>')+V[S.view]();
+  $('#view').innerHTML=(S.view==='join'?'':S.view==='events'&&LV.data?'<div class="demo"><b>Live</b> Real Luma data. Do not show this screen to anyone outside the team.</div>':gv?'<div class="demo"><b>'+(S.view==='pay'?'Member view':'Guest view')+'</b> This is the only screen '+(S.view==='pay'?'members':'guests')+' see. <a data-nav="overview" style="cursor:pointer;text-decoration:underline;margin-left:8px">Back to the admin</a></div>':'<div class="demo"><b>Demo</b> All members, firms and figures are fictional. Nothing here sends email or moves money. Email opens and bounces are simulated.</div>')+V[S.view]();
 }
 function apply(v){var p=v.split('/'),prev=S.ev;if(p[0]==='sponsors'){p[0]='reports';S.rt='sponsors'}S.view=V[p[0]]?p[0]:'overview';if(p[0]==='survey'){S.sv=p[1]==='returning'?'returning':'first';S.su.who='';S.su.form={};S.su.done='';p[1]=''}S.ev=p[1]||'';S.cur=v;if(S.ev&&S.ev!==prev){S.etab=evById[S.ev]&&evById[S.ev].upcoming?'seating':'';S.rs='All'}}
 function go(v){apply(v);if(location.hash!=='#'+v){try{location.hash=v}catch(e){}}closeDrawer();render();top0()}
@@ -989,6 +989,58 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeModal(
 
 /* ---------- init ---------- */
 document.documentElement.setAttribute('data-theme',S.theme);
+/* ---------- live Luma data, admins only ---------- */
+var LV={api:'https://crxhkwslbhbtfnoninjc.supabase.co/functions/v1/wwl-admin',step:'email',email:'',code:'',err:'',busy:false,data:null,open:'',tok:null};
+function lvStore(v){try{if(v)localStorage.setItem('wwl-hub',v);else localStorage.removeItem('wwl-hub')}catch(e){}}
+function lvCall(body){return fetch(LV.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Something went wrong');e.status=r.status;throw e}return j})})}
+function lvDone(msg){LV.busy=false;LV.err=msg||'';render()}
+function lvLoad(){return lvCall({action:'data',access_token:LV.tok}).then(function(d){LV.data=d;LV.step='email';LV.code='';lvDone()})}
+function lvSession(s){LV.tok=s.access_token;lvStore(s.refresh_token);return lvLoad()}
+function lvResume(){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(e){}if(!r||LV.busy)return;LV.busy=true;render();lvCall({action:'refresh',refresh_token:r}).then(lvSession).catch(function(e){if(e.status===401)lvStore('');lvDone()})}
+function lvDay(e){try{return new Date(e.start_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:e.timezone||'America/New_York'})}catch(x){return String(e.start_at).slice(0,10)}}
+function lvSign(){
+  var code=LV.step==='code';
+  return '<div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:4px">Live Luma events</h2><p class="lead">'+(code?'If that address is an admin, a code is on its way. Enter it here.':'Admins: sign in to see real events and guests. Everything below is demo data.')+'</p>'+
+   '<div class="btns" style="margin-top:8px">'+(code?'<input data-lvf="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from email" aria-label="Sign-in code" value="'+esc(LV.code)+'">':'<input data-lvf="email" type="email" autocomplete="email" placeholder="Your work email" aria-label="Email" value="'+esc(LV.email)+'">')+
+   '<button class="btn" data-lv="'+(code?'verify':'request')+'"'+(LV.busy?' disabled':'')+'>'+(LV.busy?'Working...':code?'Sign in':'Email me a code')+'</button>'+(code?'<button class="btn ghost" data-lv="back">Start again</button>':'')+'</div>'+
+   (LV.err?'<p class="bn warn" style="margin:10px 0 0">'+esc(LV.err)+'</p>':'')+'</div>';
+}
+function lvEvents(){
+  var d=LV.data,by={},now=Date.now();
+  d.registrations.forEach(function(r){(by[r.event_id]=by[r.event_id]||[]).push(r)});
+  var evs=d.events.filter(function(e){return !/template/i.test(e.name||'')});
+  var row=function(e){
+    var g=by[e.event_id]||[],n=function(s){return g.filter(function(r){return r.approval_status===s}).length},came=g.filter(function(r){return r.checked_in_at}).length,open=LV.open===e.event_id;
+    var h='<div class="evrow" data-lv="open" data-ev="'+esc(e.event_id)+'" role="button" tabindex="0" aria-expanded="'+open+'"><div class="t"><b>'+esc(e.name)+'</b><span class="sub">'+esc(lvDay(e))+' · '+g.length+' registered · '+n('approved')+' approved · '+n('pending_approval')+' pending · '+came+' checked in</span></div><span class="pill good">'+(open?'Hide':'Guests')+'</span></div>';
+    if(!open)return h;
+    if(!g.length)return h+'<p class="sub" style="margin:6px 0 12px">No registrations yet.</p>';
+    return h+'<div class="tw" style="margin:6px 0 14px"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Checked in</th><th>Answers</th></tr></thead><tbody>'+g.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).map(function(r){
+      var ans=(Array.isArray(r.answers)?r.answers:[]).map(function(a){var v=a.value;if(v&&typeof v==='object')v=Array.isArray(v)?v.join(', '):[v.company,v.job_title].filter(Boolean).join(', ');return v===null||v===undefined||v===''?'':'<div><span class="sub">'+esc(a.label)+':</span> '+esc(v===true?'Yes':v===false?'No':v)+'</div>'}).join('');
+      return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(String(r.approval_status||'').replace(/_/g,' '))+'</td><td>'+(r.checked_in_at?'Yes':'')+'</td><td>'+(ans?'<details><summary>View</summary>'+ans+'</details>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  };
+  var up=evs.filter(function(e){return Date.parse(e.start_at)>=now}),past=evs.filter(function(e){return Date.parse(e.start_at)<now}).reverse();
+  var synced=d.events.map(function(e){return Date.parse(e.synced_at)||0}).reduce(function(a,b){return Math.max(a,b)},0);
+  return '<div class="top"><div><h1>Events</h1><p>From Luma, updated '+esc(synced?new Date(synced).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never')+'. Signed in as '+esc(d.who)+'.</p></div></div>'+
+   '<div class="btns" style="margin-bottom:12px"><button class="btn ghost" data-lv="reload">Refresh</button><button class="btn ghost" data-lv="out">Sign out</button></div>'+(LV.err?'<p class="bn warn">'+esc(LV.err)+'</p>':'')+
+   '<div class="card" style="margin-bottom:16px"><h2>Upcoming events</h2>'+(up.map(row).join('')||'<p class="sub">None.</p>')+'</div>'+
+   '<div class="card" style="margin-bottom:16px"><h2>Past events</h2>'+(past.map(row).join('')||'<p class="sub">None.</p>')+'</div>';
+}
+var lvDemo=V.events;
+V.events=function(){return LV.data?lvEvents():(S.ev?'':lvSign())+lvDemo()};
+function lvAct(t){
+  var a=t.getAttribute('data-lv');
+  if(a==='open'){var id=t.getAttribute('data-ev');LV.open=LV.open===id?'':id;render();return}
+  if(a==='back'){LV.step='email';LV.code='';lvDone();return}
+  if(a==='out'){lvStore('');LV.data=null;LV.tok=null;LV.open='';lvDone();return}
+  if(LV.busy)return;
+  var fail=function(e){lvDone(e.message)};
+  if(a==='reload'){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
+  if(a==='request'){if(!/^\S+@\S+\.\S+$/.test(LV.email.trim())){lvDone('Enter your email address.');return}LV.busy=true;LV.err='';render();lvCall({action:'request',email:LV.email.trim()}).then(function(){LV.step='code';lvDone()}).catch(fail);return}
+  if(a==='verify'){if(!LV.code.trim()){lvDone('Enter the code from the email.');return}LV.busy=true;LV.err='';render();lvCall({action:'verify',email:LV.email.trim(),code:LV.code}).then(lvSession).catch(fail)}
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-lv]');if(t)lvAct(t)});
+document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t.getAttribute)return;if(t.getAttribute('data-lvf'))lvAct(document.querySelector('[data-lv="'+(LV.step==='code'?'verify':'request')+'"]'));else if(t.getAttribute('data-lv')==='open')lvAct(t)});
+document.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-lvf');if(k)LV[k]=e.target.value});
 window.__hub={XP:XP,TPL:TPL,SVQ:SVQ,SURV:SURV,payStatus:payStatus,duesRec:duesRec,tenure:tenure,evRoster:evRoster,flaggedTables:flaggedTables,CE:CE,tIds:tIds,tableFlags:tableFlags,reseat:reseat,tableCount:tableCount,SPON:SPON,spRows:spRows,isSponsor:isSponsor,spMember:spMember,LOG:LOG,PAY:PAY,SURV:SURV,logOne:logOne,logFiltered:logFiltered,resendRow:resendRow,repBody:repBody,overInd:overInd,S:S,M:M,EV:EV,P:P,FL:FL,NEXT:NEXT,recommend:recommend,syncSeats:syncSeats,pairInfo:pairInfo,conflictsIn:conflictsIn,at:at,render:render,go:go,audience:audience,dlRows:dlRows,simulate:simulate,approve:approve,openMember:openMember,byId:byId};
-var h0=location.hash.slice(1);apply(V[h0.split('/')[0]]?h0:'overview');render();
+var h0=location.hash.slice(1);apply(V[h0.split('/')[0]]?h0:'overview');render();if(S.view!=='join'&&S.view!=='pay'&&S.view!=='survey')lvResume();
 })();
