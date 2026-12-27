@@ -150,7 +150,7 @@ function lvAct(t){
   if(a==='edit'){lvEdit(t.getAttribute('data-id'));return}
   if(a==='new'){lvEdit('');return}
   if(a==='save'){lvSave();return}
-  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';EM.log=null;EM.addr=null;EM.sub='';EM.body='';EM.reply='';EM.msg='';lvDone();return}
+  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';DU.data=null;DU.fee=null;DU.msg='';EM.log=null;EM.addr=null;EM.sub='';EM.body='';EM.reply='';EM.msg='';lvDone();return}
   if(LV.busy)return;
   var fail=function(e){lvDone(e.message)};
   if(a==='reload'){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
@@ -191,7 +191,88 @@ V.reports=function(){
    lvCard('By event',lvTable(['Event','Date','Luma registrations','Attended'],s.past.map(function(x){return [x.e.name,lvDay(x.e),x.e.created_via==='luma'?x.regs:'Not on Luma',x.came]})))+
    group('city','City')+group('industry','Industry');
 };
-V.payments=function(){return lvSoon('Dues and payments','Membership dues open in 2027. No payment provider is connected to the Hub, so there are no payments on record.')};
+/* ---------- dues: card payments happen on Stripe's page, never here ---------- */
+var DU={api:'https://crxhkwslbhbtfnoninjc.supabase.co/functions/v1/wwl-dues',data:null,q:'',show:'all',fee:null,busy:'',msg:'',bad:false,err:'',sure:''};
+function duPost(body){return fetch(DU.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Something went wrong');e.status=r.status;throw e}return j})})}
+function duCall(body){var send=function(){body.access_token=LV.tok;return duPost(body)};return send().catch(function(e){if(e.status!==401)throw e;return lvRenew().then(send)})}
+function duDraw(){if(S.view==='payments'&&LV.data){var y=$('.main')?$('.main').scrollTop:0;render();if($('.main'))$('.main').scrollTop=y}}
+function duLoad(){if(DU.loading)return;DU.loading=true;DU.err='';duCall({action:'list'}).then(function(d){DU.loading=false;DU.data=d;if(DU.fee===null)DU.fee=String(d.fee);duDraw()}).catch(function(e){DU.loading=false;DU.err=e.message;duDraw()})}
+function duMoney(cents){return '$'+(cents/100).toLocaleString('en-US')}
+function duBy(){var by={};DU.data.payments.forEach(function(p){by[p.member_id]=p});return by}
+function duList(){
+  var by=duBy(),q=DU.q.toLowerCase();
+  return LV.data.members.filter(function(m){
+    var p=by[m.id],paid=p&&p.status==='paid';
+    if(DU.show==='paid'&&!paid)return false;
+    if(DU.show==='asked'&&!(p&&!paid&&p.emailed_at))return false;
+    if(DU.show==='unpaid'&&paid)return false;
+    return !q||(lvName(m)+' '+m.email+' '+m.company).toLowerCase().indexOf(q)>=0;
+  }).sort(function(a,b){return lvName(a).localeCompare(lvName(b))});
+}
+function duRows(){
+  var by=duBy(),day=function(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+  return duList().slice(0,300).map(function(m){
+    var p=by[m.id],paid=p&&p.status==='paid',id=esc(m.id),off=DU.busy?' disabled':'';
+    var st=paid?'<span class="pill good">Paid '+duMoney(p.amount_cents)+'</span> <span class="sub">'+(p.method==='card'?'by card':'recorded by hand')+', '+day(p.paid_at)+(p.test?', test':'')+'</span>':p&&p.status==='refunded'?'Refunded':p&&p.emailed_at?'Link emailed '+day(p.emailed_at):'<span class="sub">Not asked</span>';
+    var b=function(a,l){return '<button class="btn sm ghost" data-du="'+a+'" data-id="'+id+'"'+off+'>'+l+'</button>'};
+    var act=paid?(p.method==='offline'?b('unmark',DU.sure==='unmark'+m.id?'Yes, undo':'Undo'):''):
+      (m.email&&!m.opted_out?b('email',DU.sure==='email'+m.id?'Yes, email her':'Email link'):'')+' '+b('link','Copy link')+' '+b('mark',DU.sure==='mark'+m.id?'Yes, mark paid':'Mark paid');
+    return '<tr><td>'+esc(lvName(m))+'</td><td>'+esc(m.email)+'</td><td>'+st+'</td><td>'+act+'</td></tr>';
+  }).join('');
+}
+V.payments=function(){
+  if(!DU.data&&!DU.err)setTimeout(duLoad,0);
+  var head=lvHead('Dues and payments','Card payments go through Stripe. The Hub never sees card numbers.');
+  if(!DU.data)return head+(DU.err?'<p class="bn warn">'+esc(DU.err)+'</p>':'<p class="sub">Loading...</p>');
+  var d=DU.data,paid=d.payments.filter(function(p){return p.status==='paid'&&!p.test}),sum=paid.reduce(function(a,p){return a+p.amount_cents},0);
+  var asked=d.payments.filter(function(p){return p.status==='requested'&&p.emailed_at}).length;
+  var kpi=function(l,v){return '<div class="kpi"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>'};
+  var note=d.mode==='off'?'<p class="bn warn">Stripe is not connected yet, so card payments are closed. You can still record payments by hand.</p>':d.mode==='test'?'<p class="bn warn">Stripe is in test mode. No real money moves, and test payments do not make anyone a member.</p>':!d.webhook?'<p class="bn warn">The Stripe webhook secret is missing, so card payments will not be marked paid.</p>':'';
+  return head+note+
+    '<div class="kpis">'+kpi('Collected for '+d.year,duMoney(sum))+kpi('Paid',paid.length)+kpi('Asked, not paid',asked)+kpi('Yearly fee',duMoney(d.fee*100))+'</div>'+
+    lvCard('Yearly fee','<div class="btns" style="align-items:center"><span>$</span><input data-duin="fee" type="number" min="1" step="1" aria-label="Yearly fee in dollars" value="'+esc(DU.fee)+'" style="width:110px"><button class="btn ghost" data-du="fee">Save fee</button></div><p class="sub" style="margin:8px 0 0">Charged once for '+d.year+', with no automatic renewal. A new fee applies to links emailed or copied from now on.</p>')+
+    (DU.msg?'<p class="bn '+(DU.bad?'warn':'good')+'" role="status">'+esc(DU.msg)+'</p>':'')+
+    '<div class="tools"><input data-duin="q" type="search" placeholder="Search name, company, email" aria-label="Search" value="'+esc(DU.q)+'"><select data-duin="show" aria-label="Show">'+emOpts([['all','Everyone'],['paid','Paid'],['asked','Asked, not paid'],['unpaid','Not paid']],DU.show)+'</select></div>'+
+    '<div class="sheet"><table><thead><tr><th class="n">Name</th><th>Email</th><th>'+d.year+' dues</th><th>Actions</th></tr></thead><tbody id="dubody">'+duRows()+'</tbody></table></div>';
+};
+function duDone(msg,bad){DU.busy='';DU.sure='';DU.msg=msg||'';DU.bad=!!bad;duDraw()}
+function duReload(msg){duCall({action:'list'}).then(function(d){DU.data=d;return lvLoad()}).then(function(){duDone(msg)}).catch(function(e){duDone(e.message,true)})}
+function duAct(t){
+  var a=t.getAttribute('data-du'),id=t.getAttribute('data-id');
+  if(DU.busy)return;
+  var fail=function(e){duDone(e.message,true)};
+  if(/^(email|mark|unmark)$/.test(a)&&DU.sure!==a+id){DU.sure=a+id;DU.msg='';duDraw();return}
+  DU.busy=a;DU.sure='';DU.msg='';
+  if(a==='fee')duCall({action:'fee',fee:Number(DU.fee)}).then(function(){duReload('Fee saved.')}).catch(fail);
+  if(a==='email')duCall({action:'email',member_id:id}).then(function(r){duReload('Payment link emailed to '+r.sent+'.')}).catch(fail);
+  if(a==='mark')duCall({action:'mark',member_id:id}).then(function(){duReload('Marked paid. She is now a Member.')}).catch(fail);
+  if(a==='unmark')duCall({action:'unmark',member_id:id}).then(function(){duReload('Payment removed.')}).catch(fail);
+  if(a==='link')duCall({action:'link',member_id:id}).then(function(r){var shown=function(){duDone('Payment link: '+r.link)};if(navigator.clipboard)navigator.clipboard.writeText(r.link).then(function(){duDone('Link copied: '+r.link)},shown);else shown()}).catch(fail);
+  duDraw();
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-du]');if(t&&LV.data)duAct(t)});
+function duIn(e){var k=e.target.getAttribute&&e.target.getAttribute('data-duin');if(!k)return;DU[k]=e.target.value;if(k!=='fee')$('#dubody').innerHTML=duRows()}
+document.addEventListener('input',duIn);
+/* ---------- the member's own payment page ---------- */
+var PY={id:'',info:null,err:'',busy:false};
+function payView(){
+  var card=function(h,p){return '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:24px;margin-bottom:6px">'+h+'</h1>'+p+'</div>'};
+  var lead=function(t){return '<p class="lead" style="margin:0">'+t+'</p>'};
+  var parts=location.hash.split('/'),id=parts[1]||'',done=parts[2]==='done';
+  if(!id)return card('Member payment page',lead('Members pay from the personal link in their email.'));
+  if(PY.id!==id){PY={id:id,info:null,err:'',busy:false};duPost({action:'info',id:id}).then(function(i){PY.info=i;if(S.view==='pay')render()}).catch(function(e){PY.err=e.message;if(S.view==='pay')render()})}
+  var i=PY.info;
+  if(!i)return card('Membership dues',PY.err?'<p class="bn warn">'+esc(PY.err)+'</p>':'<p class="sub">Loading...</p>');
+  var test=i.mode==='test'?'<p class="bn warn">Test mode: no real money moves.</p>':'';
+  if(i.paid||done)return card('Thank you, '+esc(i.first_name||'and welcome'),test+lead(i.paid?'Your '+i.year+' membership is paid.':'Stripe has your payment. It can take a moment to show here.'));
+  return card('Membership '+i.year,test+'<p class="lead">'+(i.first_name?'Hi '+esc(i.first_name)+'. ':'')+'Your yearly membership is <b>'+duMoney(i.amount_cents)+'</b>.</p>'+(PY.err?'<p class="bn warn">'+esc(PY.err)+'</p>':'')+
+    (i.mode==='off'?'<p class="bn warn">Card payments are not open yet.</p>':'<button class="btn" data-pay="'+esc(id)+'"'+(PY.busy?' disabled':'')+'>Pay by card</button><p class="sub" style="margin:10px 0 0">You will pay on Stripe’s secure page.</p>'));
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-pay]');if(!t)return;
+  PY.busy=true;PY.err='';render();
+  duPost({action:'checkout',id:t.getAttribute('data-pay')}).then(function(r){PY.busy=false;location.href=r.url}).catch(function(x){PY.busy=false;PY.err=x.message;render()});
+});
 /* ---------- email: written here, sent by the wwl-email function ---------- */
 var EM={api:'https://crxhkwslbhbtfnoninjc.supabase.co/functions/v1/wwl-email',tab:'compose',aud:'all',city:'All',industry:'All',one:'',tpl:'',ev:'',sub:'',body:'',reply:'',addr:null,confirm:false,busy:false,msg:'',bad:false,log:null,err:'',open:''};
 var EMTPL=[["Event invitation","You are invited: {event_name}, {event_date}","Hi {first_name},\n\nWomen Who Lead is hosting {event_name} on {event_date}. Tables of six, and everyone pays their own check.\n\nWould you like to join us? Reply YES or NO and we will save you a seat.\n\nWarmly,\nJamie"],["Are you in? (confirmation check)","Are you in for {event_date}?","Hi {first_name},\n\nThe next Women Who Lead supper club is {event_date}. Can you join us? Reply YES or NO.\n\nWarmly,\nJamie"],["Registration received","You are registered: {event_name}, {event_date}","Hi {first_name},\n\nYou are registered for {event_name} on {event_date}. We are glad you are coming.\n\n{event_details}\n\nTables of six, and everyone pays their own check. If your plans change, reply to this email so we can offer your seat to someone on the waitlist.\n\nWarmly,\nJamie"],["Welcome, first-time guest","Thanks for registering, {first_name}","Hi {first_name},\n\nThank you for registering for {event_name} on {event_date}. I am Jamie, and I run Women Who Lead. I am looking forward to meeting you.\n\nWarmly,\nJamie"],["One week to go","One week to go: {event_name}","Hi {first_name},\n\n{event_name} is one week away, on {event_date}.\n\n{event_details}\n\nPlease let us know right away if you can no longer make it. A seat at a table of six is hard to fill at the last minute.\n\nWarmly,\nJamie"],["Tomorrow night","Tomorrow night: {event_name}","Hi {first_name},\n\nWe see you tomorrow for {event_name}.\n\n{event_details}\n\nWe will seat you with a good mix of women. Come as you are, and bring your appetite.\n\nWarmly,\nJamie"],["You are on the waitlist","You are on the waitlist: {event_name}","Hi {first_name},\n\nThank you for your interest in {event_name} on {event_date}. The dinner is full right now, so we have put you on the waitlist. If a seat opens up, you will be the first to hear.\n\nWarmly,\nJamie"],["A seat opened up","A seat opened up: {event_name}","Hi {first_name},\n\nGood news. A seat opened up for {event_name} on {event_date}. It is yours if you want it. Reply YES within 48 hours and we will confirm it.\n\nWarmly,\nJamie"],["Thank you for joining us","Thank you for joining us, {first_name}","Hi {first_name},\n\nThank you for joining us at {event_name}. It meant a lot to have you at the table.\n\nIf you met someone you would like to see again, tell us in the short survey we will send shortly.\n\nWarmly,\nJamie"],["We missed you","We missed you at {event_name}","Hi {first_name},\n\nWe missed you at {event_name}. We hope everything is okay. We would love to see you at the next dinner, and I will be in touch with the date.\n\nWarmly,\nJamie"],["It has been a while","It has been a while, {first_name}","Hi {first_name},\n\nIt has been a while since we saw you at a Women Who Lead dinner. We would love to have you back. The next one is {event_name} on {event_date}. Reply YES and I will save you a seat.\n\nWarmly,\nJamie"],["Personal note","","Hi {first_name},\n\n\n\nWarmly,\nJamie"],["Welcome to Women Who Lead","Welcome to Women Who Lead, {first_name}","Hi {first_name},\n\nWelcome to Women Who Lead. You are now on our member list, and you will hear from us about upcoming dinners.\n\nIf anything about your details is off, reply and we will fix it.\n\nWarmly,\nJamie"]];
@@ -357,7 +438,7 @@ var soonPublic=function(t,p){return '<div class="card" style="max-width:520px;ma
 var PUB={
   unsubscribe:function(){return unsubView()},
   join:function(){return V.join()},
-  pay:function(){return soonPublic('Member payment page','Not live yet. Membership dues open in 2027.')},
+  pay:function(){return payView()},
   'survey/first':function(){return soonPublic('First-time guest survey','Not live yet.')},
   'survey/returning':function(){return soonPublic('Returning guest survey','Not live yet.')}
 };
@@ -365,7 +446,7 @@ var TITLES={unsubscribe:'Unsubscribe',join:'New guest intake',overview:'Overview
 function closeDrawer(){$('#drawer').className='drawer';$('#nav').className='nav';$('#scrim').className='scrim';$('#burger').setAttribute('aria-expanded','false')}
 function toggleNav(){var open=$('#nav').className.indexOf('open')<0;closeDrawer();if(open){$('#nav').className='nav open';$('#scrim').className='scrim open';$('#burger').setAttribute('aria-expanded','true')}}
 function render(){
-  var join=S.view==='join'||S.view==='unsubscribe',data=LV.data&&LV.data.members;
+  var join=S.view==='join'||S.view==='unsubscribe'||(S.view==='pay'&&location.hash.indexOf('/')>0),data=LV.data&&LV.data.members;
   $$('[data-nav]').forEach(function(a){a.setAttribute('aria-current',a.getAttribute('data-nav')===S.view?'page':'false')});
   $('#nMembers').textContent=data?data.length:'';
   $('#tbTitle').textContent=TITLES[S.view];
