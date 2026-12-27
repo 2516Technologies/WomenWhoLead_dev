@@ -510,7 +510,7 @@ function lvAct(t){
   if(a==='edit'){lvEdit(t.getAttribute('data-id'));return}
   if(a==='new'){lvEdit('');return}
   if(a==='save'){lvSave();return}
-  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';lvDone();return}
+  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';EM.log=null;EM.addr=null;EM.sub='';EM.body='';EM.reply='';EM.msg='';lvDone();return}
   if(LV.busy)return;
   var fail=function(e){lvDone(e.message)};
   if(a==='reload'){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
@@ -552,20 +552,158 @@ V.reports=function(){
    group('city','City')+group('industry','Industry');
 };
 V.payments=function(){return lvSoon('Dues and payments','Membership dues open in 2027. No payment provider is connected to the Hub, so there are no payments on record.')};
-V.email=function(){return lvSoon('Email','Composing and tracking email from the Hub has not been built. No sending history is stored here.')};
+/* ---------- email: written here, sent by the wwl-email function ---------- */
+var EM={api:'https://crxhkwslbhbtfnoninjc.supabase.co/functions/v1/wwl-email',tab:'compose',aud:'all',city:'All',industry:'All',one:'',tpl:'',ev:'',sub:'',body:'',reply:'',addr:null,confirm:false,busy:false,msg:'',bad:false,log:null,err:'',open:''};
+var EMTPL=[["Event invitation","You are invited: {event_name}, {event_date}","Hi {first_name},\n\nWomen Who Lead is hosting {event_name} on {event_date}. Tables of six, and everyone pays their own check.\n\nWould you like to join us? Reply YES or NO and we will save you a seat.\n\nWarmly,\nJamie"],["Are you in? (confirmation check)","Are you in for {event_date}?","Hi {first_name},\n\nThe next Women Who Lead supper club is {event_date}. Can you join us? Reply YES or NO.\n\nWarmly,\nJamie"],["Registration received","You are registered: {event_name}, {event_date}","Hi {first_name},\n\nYou are registered for {event_name} on {event_date}. We are glad you are coming.\n\n{event_details}\n\nTables of six, and everyone pays their own check. If your plans change, reply to this email so we can offer your seat to someone on the waitlist.\n\nWarmly,\nJamie"],["Welcome, first-time guest","Thanks for registering, {first_name}","Hi {first_name},\n\nThank you for registering for {event_name} on {event_date}. I am Jamie, and I run Women Who Lead. I am looking forward to meeting you.\n\nWarmly,\nJamie"],["One week to go","One week to go: {event_name}","Hi {first_name},\n\n{event_name} is one week away, on {event_date}.\n\n{event_details}\n\nPlease let us know right away if you can no longer make it. A seat at a table of six is hard to fill at the last minute.\n\nWarmly,\nJamie"],["Tomorrow night","Tomorrow night: {event_name}","Hi {first_name},\n\nWe see you tomorrow for {event_name}.\n\n{event_details}\n\nWe will seat you with a good mix of women. Come as you are, and bring your appetite.\n\nWarmly,\nJamie"],["You are on the waitlist","You are on the waitlist: {event_name}","Hi {first_name},\n\nThank you for your interest in {event_name} on {event_date}. The dinner is full right now, so we have put you on the waitlist. If a seat opens up, you will be the first to hear.\n\nWarmly,\nJamie"],["A seat opened up","A seat opened up: {event_name}","Hi {first_name},\n\nGood news. A seat opened up for {event_name} on {event_date}. It is yours if you want it. Reply YES within 48 hours and we will confirm it.\n\nWarmly,\nJamie"],["Thank you for joining us","Thank you for joining us, {first_name}","Hi {first_name},\n\nThank you for joining us at {event_name}. It meant a lot to have you at the table.\n\nIf you met someone you would like to see again, tell us in the short survey we will send shortly.\n\nWarmly,\nJamie"],["We missed you","We missed you at {event_name}","Hi {first_name},\n\nWe missed you at {event_name}. We hope everything is okay. We would love to see you at the next dinner, and I will be in touch with the date.\n\nWarmly,\nJamie"],["It has been a while","It has been a while, {first_name}","Hi {first_name},\n\nIt has been a while since we saw you at a Women Who Lead dinner. We would love to have you back. The next one is {event_name} on {event_date}. Reply YES and I will save you a seat.\n\nWarmly,\nJamie"],["Personal note","","Hi {first_name},\n\n\n\nWarmly,\nJamie"],["Welcome to Women Who Lead","Welcome to Women Who Lead, {first_name}","Hi {first_name},\n\nWelcome to Women Who Lead. You are now on our member list, and you will hear from us about upcoming dinners.\n\nIf anything about your details is off, reply and we will fix it.\n\nWarmly,\nJamie"]];
+function emCall(body){
+  var send=function(){body.access_token=LV.tok;return fetch(EM.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Something went wrong');e.status=r.status;throw e}return j})})};
+  return send().catch(function(e){if(e.status!==401)throw e;return lvRenew().then(send)});
+}
+function emDraw(){if(S.view==='email'&&LV.data){var y=$('.main')?$('.main').scrollTop:0;render();if($('.main'))$('.main').scrollTop=y}}
+function emLoad(){
+  if(EM.loading)return;EM.loading=true;EM.err='';
+  emCall({action:'list'}).then(function(d){EM.loading=false;EM.log=d;if(EM.addr===null)EM.addr=d.address;emDraw()}).catch(function(e){EM.loading=false;EM.err=e.message;emDraw()});
+}
+function emEvents(){return LV.data.events.filter(function(e){return !/template/i.test(e.name||'')}).sort(function(a,b){return Date.parse(b.start_at)-Date.parse(a.start_at)})}
+function emPeople(){
+  var d=LV.data,att={},reg={},a=EM.aud.split(':');
+  d.attendance.forEach(function(x){(att[x.member_id]=att[x.member_id]||{})[x.event_id]=1});
+  d.registrations.forEach(function(r){if(r.approval_status!=='declined')(reg[r.event_id]=reg[r.event_id]||{})[String(r.email||'').toLowerCase()]=1;if(r.checked_in_at)d.members.forEach(function(m){if(m.email&&m.email.toLowerCase()===String(r.email||'').toLowerCase())(att[m.id]=att[m.id]||{})[r.event_id]=1})});
+  var list=d.members.filter(function(m){
+    if(a[0]==='one')return m.id===EM.one;
+    if(EM.city!=='All'&&m.city!==EM.city)return false;
+    if(EM.industry!=='All'&&m.industry!==EM.industry)return false;
+    if(a[0]==='any')return !!att[m.id];
+    if(a[0]==='never')return !att[m.id];
+    if(a[0]==='att')return !!(att[m.id]&&att[m.id][a[1]]);
+    if(a[0]==='reg')return !!(m.email&&reg[a[1]]&&reg[a[1]][m.email.toLowerCase()]);
+    return true;
+  });
+  var ok=list.filter(function(m){return m.email&&!m.opted_out});
+  return {ok:ok,none:list.filter(function(m){return !m.email}).length,out:list.filter(function(m){return m.email&&m.opted_out}).length};
+}
+function emAudLabel(){var s=$('[data-em="aud"]'),t=s?s.options[s.selectedIndex].text:'';if(EM.aud!=='one'){if(EM.city!=='All')t+=', '+EM.city;if(EM.industry!=='All')t+=', '+EM.industry}return t}
+function emFill(){
+  var t=EMTPL[EM.tpl];if(!t)return;
+  var e=emEvents().filter(function(x){return x.event_id===EM.ev})[0];
+  var f=function(s){if(!e)return s;var when=new Date(e.start_at).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:e.timezone||'America/New_York'});var time=new Date(e.start_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:e.timezone||'America/New_York'});
+    var details=[when+' at '+time,e.location,e.url].filter(function(x){return x&&typeof x==='string'}).join('\n');
+    return s.split('{event_name}').join(String(e.name||'').replace(/^Women Who Lead:\s*/,'')).split('{event_date}').join(when).split('{event_details}').join(details)};
+  EM.sub=f(t[1]);EM.body=f(t[2]);
+}
+function emMerge(s){var p=emPeople().ok[0];return String(s).split('{first_name}').join(p&&p.first_name||'there')}
+function emBlanks(){return ((EM.sub+' '+EM.body).split('{first_name}').join('').match(/\{\w+\}/g)||[]).filter(function(x,i,a){return a.indexOf(x)===i})}
+function emOpts(list,cur){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')}
+function emUniq(key){return LV.data.members.map(function(m){return m[key]}).filter(function(c,i,all){return c&&all.indexOf(c)===i}).sort()}
+function emSendArea(){
+  var n=emPeople().ok.length,left=EM.log?EM.log.left:0,blanks=emBlanks(),h='';
+  if(blanks.length)h+='<p class="bn warn">Fill in '+esc(blanks.join(', '))+' before sending. Pick an event above, or type over it.</p>';
+  if(EM.log&&!EM.log.address)h+='<p class="bn warn">Save a mailing address below before sending to members. Test emails work without it.</p>';
+  if(EM.log&&n>left)h+='<p class="bn warn">'+left+' can be sent in the next 24 hours. The other '+(n-left)+' will wait under Sent until you send them.</p>';
+  if(EM.msg)h+='<p class="bn '+(EM.bad?'warn':'good')+'" role="status">'+esc(EM.msg)+'</p>';
+  var off=EM.busy||!EM.sub.trim()||!EM.body.trim()||blanks.length;
+  h+='<div class="btns">'+(EM.confirm?'<button class="btn" data-ema="send"'+(off?' disabled':'')+'>Yes, send to '+n+'</button><button class="btn ghost" data-ema="cancel">Cancel</button>':
+    '<button class="btn" data-ema="ask"'+(off||!n||!EM.log||!EM.log.address?' disabled':'')+'>'+(EM.busy?'Working...':'Send to '+n)+'</button><button class="btn ghost" data-ema="test"'+(off?' disabled':'')+'>Send a test to me</button>')+'</div>';
+  return h;
+}
+function emCompose(){
+  var p=emPeople(),evs=emEvents(),now=Date.now();
+  var auds=[['all','Everyone'],['any','Previous attendees'],['never','No event on record'],['one','One person']]
+    .concat(evs.filter(function(e){return Date.parse(e.start_at)>=now}).map(function(e){return ['reg:'+e.event_id,'Registered for '+lvTitle(e)]}))
+    .concat(evs.filter(function(e){return Date.parse(e.start_at)<now}).map(function(e){return ['att:'+e.event_id,'Attended '+lvTitle(e)]}));
+  var people=LV.data.members.filter(function(m){return m.email&&!m.opted_out}).sort(function(a,b){return lvName(a).localeCompare(lvName(b))}).map(function(m){return [m.id,lvName(m)+' ('+m.email+')']});
+  var all=function(label,key){return [['All',label]].concat(emUniq(key).map(function(c){return [c,c]}))};
+  return '<div class="grid g2"><div class="card"><h2 style="margin-bottom:10px">Who gets it</h2><div class="f">'+
+    '<label>People<select data-em="aud">'+emOpts(auds,EM.aud)+'</select></label>'+
+    (EM.aud==='one'?'<label>Person<select data-em="one">'+emOpts([['','Choose a person']].concat(people),EM.one)+'</select></label>':
+      '<label>City<select data-em="city">'+emOpts(all('All cities','city'),EM.city)+'</select></label><label>Industry<select data-em="industry">'+emOpts(all('All industries','industry'),EM.industry)+'</select></label>')+
+    '</div><p style="margin:12px 0 4px"><b class="num">'+p.ok.length+'</b> will receive it'+(p.none||p.out?' <span class="sub">('+[p.none?p.none+' with no email':'',p.out?p.out+' opted out':''].filter(Boolean).join(', ')+')</span>':'')+'</p>'+
+    '<p class="sub" style="margin:0 0 14px">'+p.ok.slice(0,5).map(function(m){return esc(lvName(m))}).join(', ')+(p.ok.length>5?' and '+(p.ok.length-5)+' more':'')+'</p>'+
+    '<div class="f"><label>Start from<select data-em="tpl">'+emOpts([['','Blank message']].concat(EMTPL.map(function(t,i){return [String(i),t[0]]})),EM.tpl)+'</select></label>'+
+    '<label>About event<select data-em="ev">'+emOpts([['','None']].concat(evs.map(function(e){return [e.event_id,lvTitle(e)]})),EM.ev)+'</select></label>'+
+    '<label>Subject<input data-em="sub" value="'+esc(EM.sub)+'" maxlength="200"></label><label>Message<textarea data-em="body" rows="12">'+esc(EM.body)+'</textarea></label>'+
+    '<p class="sub" style="margin:0">{first_name} becomes each person’s first name.</p>'+
+    '<label>Replies go to<input data-em="reply" type="email" value="'+esc(EM.reply||LV.data.who)+'"></label></div>'+
+    '<div id="emsend" style="margin-top:14px">'+emSendArea()+'</div></div>'+
+    '<div><div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:8px">Preview</h2><p class="sub" style="margin:0 0 8px">From Women Who Lead &lt;donotreply@yourwwl.com&gt;</p><div class="prev" id="emprev">'+emPrev()+'</div></div>'+
+    '<div class="card"><h2 style="margin-bottom:8px">Mailing address</h2><p class="sub" style="margin:0 0 8px">Printed at the bottom of every email, with an unsubscribe link. US law requires it on promotional email. A PO box works.</p><div class="f"><label>Address<input data-em="addr" value="'+esc(EM.addr||'')+'" maxlength="200" placeholder="Street or PO box, city, state, ZIP"></label></div><div class="btns" style="margin-top:8px"><button class="btn ghost" data-ema="addr">Save address</button></div></div></div></div>';
+}
+function emPrev(){return '<b>'+esc(emMerge(EM.sub)||'No subject yet')+'</b>\n\n'+esc(emMerge(EM.body))}
+function emSent(){
+  if(!EM.log)return '<p class="sub">Loading...</p>';
+  var by={};EM.log.recipients.forEach(function(r){(by[r.message_id]=by[r.message_id]||[]).push(r)});
+  var note=EM.log.tracking?'':'<p class="bn warn">Delivery and bounce notices are not connected yet, so emails stay at "sent".</p>';
+  if(!EM.log.messages.length)return note+lvCard('Sent emails','<p class="sub" style="margin:0">Nothing has been sent from the Hub yet. Test emails are not listed.</p>');
+  return note+lvCard('Sent emails',EM.log.messages.map(function(m){
+    var rs=by[m.id]||[],n={},open=EM.open===m.id;rs.forEach(function(r){n[r.status]=(n[r.status]||0)+1});
+    var waiting=(n.queued||0)+(n.failed||0);
+    var bits=[new Date(m.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),m.created_by,m.audience,rs.length+' people'].concat(Object.keys(n).map(function(k){return n[k]+' '+k})).filter(Boolean);
+    return '<div class="evrow" data-ema="open" data-id="'+esc(m.id)+'" role="button" tabindex="0" aria-expanded="'+open+'"><div class="t"><b>'+esc(m.subject)+'</b><span class="sub">'+esc(bits.join(' · '))+'</span></div><span class="pill good">'+(open?'Hide':'Show')+'</span></div>'+
+      (waiting?'<div class="btns" style="margin:6px 0"><button class="btn sm" data-ema="more" data-id="'+esc(m.id)+'"'+(EM.busy||!EM.log.left?' disabled':'')+'>Send the remaining '+waiting+'</button></div>':'')+
+      (open?'<div class="tw" style="margin:6px 0 14px">'+lvTable(['Name','Email','Status'],rs.map(function(r){return [esc(r.first_name),esc(r.email),esc(r.status)]}))+'</div>':'');
+  }).join('')+(EM.msg?'<p class="bn '+(EM.bad?'warn':'good')+'">'+esc(EM.msg)+'</p>':''));
+}
+V.email=function(){
+  if(!EM.log&&!EM.err)setTimeout(emLoad,0);
+  return lvHead('Email','Nothing sends until you press Send.')+(EM.err?'<p class="bn warn">'+esc(EM.err)+'</p>':'')+
+    '<div class="tabs sm" style="margin-bottom:14px">'+[['compose','Compose'],['sent','Sent']].map(function(t){return '<button data-ema="tab" data-id="'+t[0]+'" aria-pressed="'+(EM.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'+
+    (EM.tab==='sent'?emSent():emCompose());
+};
+function emDone(msg,bad){EM.busy=false;EM.confirm=false;EM.msg=msg||'';EM.bad=!!bad;emDraw()}
+function emSummary(r){return r.sent+' sent.'+(r.failed?' '+r.failed+' did not go through; see Sent.':'')+(r.waiting>(r.failed||0)?' '+(r.waiting-r.failed)+' are waiting under Sent.':'')}
+function emAct(t){
+  var a=t.getAttribute('data-ema'),id=t.getAttribute('data-id');
+  if(a==='tab'){EM.tab=id;EM.msg='';EM.confirm=false;if(id==='sent')emLoad();emDraw();return}
+  if(a==='open'){EM.open=EM.open===id?'':id;emDraw();return}
+  if(EM.busy)return;
+  var fail=function(e){emDone(e.message,true)};
+  if(a==='ask'){EM.confirm=true;EM.msg='';emDraw();return}
+  if(a==='cancel'){emDone();return}
+  var msg={action:'send',subject:EM.sub,body:EM.body,reply_to:EM.reply||LV.data.who};
+  if(a==='test'){msg.test=true;EM.busy=true;emCall(msg).then(function(r){emDone('Test sent to '+r.test+'.')}).catch(fail)}
+  if(a==='send'){msg.member_ids=emPeople().ok.map(function(m){return m.id});msg.audience=EM.aud==='one'?'One person':emAudLabel();EM.busy=true;EM.confirm=false;emCall(msg).then(function(r){EM.sub='';EM.body='';EM.tpl='';EM.ev='';EM.log=null;emDone(emSummary(r),r.failed)}).catch(fail)}
+  if(a==='more'){EM.busy=true;emCall({action:'more',id:id}).then(function(r){EM.log=null;emDone(r.sent+' sent.'+(r.failed?' '+r.failed+' did not go through.':''),r.failed)}).catch(fail)}
+  if(a==='addr'){EM.busy=true;emCall({action:'address',address:EM.addr||''}).then(function(){EM.log.address=(EM.addr||'').trim();emDone('Address saved.')}).catch(fail)}
+  emDraw();
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-ema]');if(t&&LV.data)emAct(t)});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.getAttribute&&e.target.getAttribute('data-ema')==='open')emAct(e.target)});
+document.addEventListener('input',function(e){
+  var k=e.target.getAttribute&&e.target.getAttribute('data-em');if(!k||!/^(sub|body|reply|addr)$/.test(k))return;
+  EM[k]=e.target.value;if(k==='addr')return;EM.confirm=false;EM.msg='';$('#emprev').innerHTML=emPrev();$('#emsend').innerHTML=emSendArea();
+});
+document.addEventListener('change',function(e){
+  var k=e.target.getAttribute&&e.target.getAttribute('data-em');if(!k||/^(sub|body|reply|addr)$/.test(k))return;
+  EM[k]=e.target.value;EM.confirm=false;EM.msg='';if(k==='tpl'||k==='ev')emFill();if(k==='tpl'&&e.target.value===''){EM.sub='';EM.body=''}emDraw();
+});
+/* ---------- unsubscribe, reached from a link in an email ---------- */
+var UN={state:''};
+function unsubView(){
+  var card=function(h,p){return '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:24px;margin-bottom:6px">'+h+'</h1>'+p+'</div>'};
+  var id=location.hash.split('/')[1]||'';
+  if(id==='test')return card('Test link','<p class="lead" style="margin:0">This is where a member would unsubscribe.</p>');
+  if(UN.state==='done')return card('You are unsubscribed','<p class="lead" style="margin:0">You will not get more email from Women Who Lead.</p>');
+  return card('Unsubscribe','<p class="lead">Stop getting email from Women Who Lead?</p>'+(UN.state==='bad'?'<p class="bn warn">That did not work. Please try the link again.</p>':'')+'<button class="btn" data-unsub="'+esc(id)+'"'+(UN.state==='busy'?' disabled':'')+'>Unsubscribe me</button>');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-unsub]');if(!t)return;
+  UN.state='busy';render();
+  fetch(EM.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'unsubscribe',id:t.getAttribute('data-unsub')})}).then(function(r){UN.state=r.ok?'done':'bad';render()}).catch(function(){UN.state='bad';render()});
+});
 V.surveys=function(){return lvSoon('Surveys','Guest surveys have not been built, so no answers have been collected.')};
 var soonPublic=function(t,p){return '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:24px;margin-bottom:6px">'+t+'</h1><p class="lead" style="margin:0">'+p+'</p></div>'};
 var PUB={
+  unsubscribe:function(){return unsubView()},
   join:function(){return V.join()},
   pay:function(){return soonPublic('Member payment page','Not live yet. Membership dues open in 2027.')},
   'survey/first':function(){return soonPublic('First-time guest survey','Not live yet.')},
   'survey/returning':function(){return soonPublic('Returning guest survey','Not live yet.')}
 };
-var TITLES={join:'New guest intake',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',pay:'Member payment page','survey/first':'First-time survey','survey/returning':'Returning survey'};
+var TITLES={unsubscribe:'Unsubscribe',join:'New guest intake',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',pay:'Member payment page','survey/first':'First-time survey','survey/returning':'Returning survey'};
 function closeDrawer(){$('#drawer').className='drawer';$('#nav').className='nav';$('#scrim').className='scrim';$('#burger').setAttribute('aria-expanded','false')}
 function toggleNav(){var open=$('#nav').className.indexOf('open')<0;closeDrawer();if(open){$('#nav').className='nav open';$('#scrim').className='scrim open';$('#burger').setAttribute('aria-expanded','true')}}
 function render(){
-  var join=S.view==='join',data=LV.data&&LV.data.members;
+  var join=S.view==='join'||S.view==='unsubscribe',data=LV.data&&LV.data.members;
   $$('[data-nav]').forEach(function(a){a.setAttribute('aria-current',a.getAttribute('data-nav')===S.view?'page':'false')});
   $('#nMembers').textContent=data?data.length:'';
   $('#tbTitle').textContent=TITLES[S.view];
