@@ -205,6 +205,7 @@ function emLoad(){
   emCall({action:'list'}).then(function(d){EM.loading=false;EM.log=d;if(EM.addr===null)EM.addr=d.address;emDraw()}).catch(function(e){EM.loading=false;EM.err=e.message;emDraw()});
 }
 function emEvents(){return LV.data.events.filter(function(e){return !/template/i.test(e.name||'')}).sort(function(a,b){return Date.parse(b.start_at)-Date.parse(a.start_at)})}
+function emLast(){return emEvents().filter(function(e){return Date.parse(e.start_at)<Date.now()})[0]}
 function emPeople(){
   var d=LV.data,att={},reg={},a=EM.aud.split(':');
   d.attendance.forEach(function(x){(att[x.member_id]=att[x.member_id]||{})[x.event_id]=1});
@@ -215,6 +216,7 @@ function emPeople(){
     if(EM.industry!=='All'&&m.industry!==EM.industry)return false;
     if(a[0]==='any')return !!att[m.id];
     if(a[0]==='never')return !att[m.id];
+    if(a[0]==='notlast'){var last=emLast();return !!last&&!(att[m.id]&&att[m.id][last.event_id])}
     if(a[0]==='att')return !!(att[m.id]&&att[m.id][a[1]]);
     if(a[0]==='reg')return !!(m.email&&reg[a[1]]&&reg[a[1]][m.email.toLowerCase()]);
     return true;
@@ -251,13 +253,15 @@ function emCompose(){
   var auds=[['all','Everyone'],['any','Previous attendees'],['never','No event on record'],['one','One person']]
     .concat(evs.filter(function(e){return Date.parse(e.start_at)>=now}).map(function(e){return ['reg:'+e.event_id,'Registered for '+lvTitle(e)]}))
     .concat(evs.filter(function(e){return Date.parse(e.start_at)<now}).map(function(e){return ['att:'+e.event_id,'Attended '+lvTitle(e)]}));
+  var last=emLast();if(last)auds.splice(3,0,['notlast','Did not attend the last event: '+lvTitle(last)]);
   var people=LV.data.members.filter(function(m){return m.email&&!m.opted_out}).sort(function(a,b){return lvName(a).localeCompare(lvName(b))}).map(function(m){return [m.id,lvName(m)+' ('+m.email+')']});
+  var nobody=EM.aud==='notlast'&&last&&!LV.data.attendance.some(function(x){return x.event_id===last.event_id})&&!LV.data.registrations.some(function(r){return r.event_id===last.event_id&&r.checked_in_at});
   var all=function(label,key){return [['All',label]].concat(emUniq(key).map(function(c){return [c,c]}))};
   return '<div class="grid g2"><div class="card"><h2 style="margin-bottom:10px">Who gets it</h2><div class="f">'+
     '<label>People<select data-em="aud">'+emOpts(auds,EM.aud)+'</select></label>'+
     (EM.aud==='one'?'<label>Person<select data-em="one">'+emOpts([['','Choose a person']].concat(people),EM.one)+'</select></label>':
       '<label>City<select data-em="city">'+emOpts(all('All cities','city'),EM.city)+'</select></label><label>Industry<select data-em="industry">'+emOpts(all('All industries','industry'),EM.industry)+'</select></label>')+
-    '</div><p style="margin:12px 0 4px"><b class="num">'+p.ok.length+'</b> will receive it'+(p.none||p.out?' <span class="sub">('+[p.none?p.none+' with no email':'',p.out?p.out+' opted out':''].filter(Boolean).join(', ')+')</span>':'')+'</p>'+
+    '</div><p style="margin:12px 0 4px"><b class="num">'+p.ok.length+'</b> will receive it'+(p.none||p.out?' <span class="sub">('+[p.none?p.none+' with no email':'',p.out?p.out+' opted out':''].filter(Boolean).join(', ')+')</span>':'')+'</p>'+(nobody?'<p class="bn warn">No attendance is recorded for that event, so this includes everyone.</p>':'')+
     '<p class="sub" style="margin:0 0 14px">'+p.ok.slice(0,5).map(function(m){return esc(lvName(m))}).join(', ')+(p.ok.length>5?' and '+(p.ok.length-5)+' more':'')+'</p>'+
     '<div class="f"><label>Start from<select data-em="tpl">'+emOpts([['','Blank message']].concat(EMTPL.map(function(t,i){return [String(i),t[0]]})),EM.tpl)+'</select></label>'+
     '<label>About event<select data-em="ev">'+emOpts([['','None']].concat(evs.map(function(e){return [e.event_id,lvTitle(e)]})),EM.ev)+'</select></label>'+
@@ -269,15 +273,33 @@ function emCompose(){
     '<div class="card"><h2 style="margin-bottom:8px">Mailing address</h2><p class="sub" style="margin:0 0 8px">Printed at the bottom of every email, with an unsubscribe link. US law requires it on promotional email. A PO box works.</p><div class="f"><label>Address<input data-em="addr" value="'+esc(EM.addr||'')+'" maxlength="200" placeholder="Street or PO box, city, state, ZIP"></label></div><div class="btns" style="margin-top:8px"><button class="btn ghost" data-ema="addr">Save address</button></div></div></div></div>';
 }
 function emPrev(){return '<b>'+esc(emMerge(EM.sub)||'No subject yet')+'</b>\n\n'+esc(emMerge(EM.body))}
+function emCount(rs){
+  var n={sent:0,delivered:0,opened:0,clicked:0,bounced:0};
+  rs.forEach(function(r){var s=r.status;
+    if(/^(sent|delayed|delivered|opened|clicked|bounced|complained)$/.test(s))n.sent++;
+    if(/^(delivered|opened|clicked|complained)$/.test(s))n.delivered++;
+    if(s==='opened'||s==='clicked')n.opened++;
+    if(s==='clicked')n.clicked++;
+    if(s==='bounced')n.bounced++;});
+  return n;
+}
+function emRate(a,b){return b?Math.round(100*a/b)+'%':'n/a'}
+function emKpis(){
+  var n=emCount(EM.log.recipients);
+  var kpi=function(l,v,sub){return '<div class="kpi"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="sub">'+sub+'</div></div>'};
+  return '<div class="kpis">'+kpi('Open rate',emRate(n.opened,n.delivered),n.opened+' opened of '+n.delivered+' delivered')+kpi('Click rate',emRate(n.clicked,n.delivered),n.clicked+' clicked a link')+
+    kpi('Delivered',emRate(n.delivered,n.sent),n.delivered+' of '+n.sent+' sent')+kpi('Bounced',n.bounced,'did not arrive')+'</div>'+
+    '<p class="sub" style="margin:0 0 14px">Across the emails listed below. Opens are approximate: some mail apps load them automatically and others block them.</p>';
+}
 function emSent(){
   if(!EM.log)return '<p class="sub">Loading...</p>';
   var by={};EM.log.recipients.forEach(function(r){(by[r.message_id]=by[r.message_id]||[]).push(r)});
   var note=EM.log.tracking?'':'<p class="bn warn">Delivery and bounce notices are not connected yet, so emails stay at "sent".</p>';
   if(!EM.log.messages.length)return note+lvCard('Sent emails','<p class="sub" style="margin:0">Nothing has been sent from the Hub yet. Test emails are not listed.</p>');
-  return note+lvCard('Sent emails',EM.log.messages.map(function(m){
+  return note+emKpis()+lvCard('Sent emails',EM.log.messages.map(function(m){
     var rs=by[m.id]||[],n={},open=EM.open===m.id;rs.forEach(function(r){n[r.status]=(n[r.status]||0)+1});
     var waiting=(n.queued||0)+(n.failed||0);
-    var bits=[new Date(m.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),m.created_by,m.audience,rs.length+' people'].concat(Object.keys(n).map(function(k){return n[k]+' '+k})).filter(Boolean);
+    var bits=[new Date(m.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),m.created_by,m.audience,rs.length+' people',emCount(rs).delivered?emRate(emCount(rs).opened,emCount(rs).delivered)+' opened':''].concat(Object.keys(n).map(function(k){return n[k]+' '+k})).filter(Boolean);
     return '<div class="evrow" data-ema="open" data-id="'+esc(m.id)+'" role="button" tabindex="0" aria-expanded="'+open+'"><div class="t"><b>'+esc(m.subject)+'</b><span class="sub">'+esc(bits.join(' · '))+'</span></div><span class="pill good">'+(open?'Hide':'Show')+'</span></div>'+
       (waiting?'<div class="btns" style="margin:6px 0"><button class="btn sm" data-ema="more" data-id="'+esc(m.id)+'"'+(EM.busy||!EM.log.left?' disabled':'')+'>Send the remaining '+waiting+'</button></div>':'')+
       (open?'<div class="tw" style="margin:6px 0 14px">'+lvTable(['Name','Email','Status'],rs.map(function(r){return [esc(r.first_name),esc(r.email),esc(r.status)]}))+'</div>':'');
