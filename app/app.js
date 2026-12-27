@@ -150,10 +150,10 @@ function lvAct(t){
   if(a==='edit'){lvEdit(t.getAttribute('data-id'));return}
   if(a==='new'){lvEdit('');return}
   if(a==='save'){lvSave();return}
-  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';DU.data=null;DU.fee=null;DU.msg='';EM.log=null;EM.addr=null;EM.sub='';EM.body='';EM.reply='';EM.msg='';lvDone();return}
+  if(a==='out'){closeDrawer();$('#drawer').innerHTML='';LE=null;lvStore('');LV.data=null;LV.tok=null;LV.open='';DU.data=null;DU.fee=null;SV.data=null;SV.ev='';SV.msg='';SV.link='';DU.msg='';EM.log=null;EM.addr=null;EM.sub='';EM.body='';EM.reply='';EM.msg='';lvDone();return}
   if(LV.busy)return;
   var fail=function(e){lvDone(e.message)};
-  if(a==='reload'){var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
+  if(a==='reload'){SV.data=null;SV.msg='';var r=null;try{r=localStorage.getItem('wwl-hub')}catch(x){}LV.busy=true;(r?lvCall({action:'refresh',refresh_token:r}).then(lvSession):lvLoad()).catch(function(e){if(e.status===401){lvStore('');LV.data=null}fail(e)});return}
   if(a==='request'){if(!/^\S+@\S+\.\S+$/.test(LV.email.trim())){lvDone('Enter your email address.');return}LV.busy=true;LV.err='';render();lvCall({action:'request',email:LV.email.trim()}).then(function(){LV.step='code';lvDone()}).catch(fail);return}
   if(a==='verify'){if(!LV.code.trim()){lvDone('Enter the code from the email.');return}LV.busy=true;LV.err='';render();lvCall({action:'verify',email:LV.email.trim(),code:LV.code}).then(lvSession).catch(fail)}
 }
@@ -433,20 +433,172 @@ document.addEventListener('click',function(e){
   UN.state='busy';render();
   fetch(EM.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'unsubscribe',id:t.getAttribute('data-unsub')})}).then(function(r){UN.state=r.ok?'done':'bad';render()}).catch(function(){UN.state='bad';render()});
 });
-V.surveys=function(){return lvSoon('Surveys','Guest surveys have not been built, so no answers have been collected.')};
-var soonPublic=function(t,p){return '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:24px;margin-bottom:6px">'+t+'</h1><p class="lead" style="margin:0">'+p+'</p></div>'};
+/* ---------- guest surveys ---------- */
+var SV={api:'https://crxhkwslbhbtfnoninjc.supabase.co/functions/v1/wwl-survey',ev:'',data:null,f:'All',msg:'',bad:false,busy:false,loading:false,confirm:false,link:''};
+var CMS=['Exceeded','Met','Neutral','Disappointed'],CMC={Exceeded:'#041434',Met:'#6B7A99',Neutral:'#D9D3DC',Disappointed:'#B3261E'};
+var SVQ={first:{title:'First-time guest survey',qs:[
+  {k:'heard',t:'How did you hear about us?',kind:'pick',opts:['A member introduced me','Jamie','LinkedIn','Luma','Another event','Somewhere else']},
+  {k:'welcome',t:'How welcome did you feel?',kind:'scale',lo:'Not at all',hi:'Very welcome'},
+  {k:'likely',t:'How likely are you to join us again?',kind:'pick',opts:['Definitely','Probably','Not sure','Unlikely']}]},
+ returning:{title:'Returning guest survey',qs:[
+  {k:'cmp',t:'Compared with previous Women Who Lead events, this one:',kind:'cmp',opts:[['Exceeded','Exceeded my expectations'],['Met','Met my expectations'],['Neutral','Felt about the same, neither better nor worse'],['Disappointed','Disappointed me']]},
+  {k:'convo',t:'How was the conversation at your table?',kind:'scale',lo:'Flat',hi:'Great'},
+  {k:'mix',t:'The mix of people at your table was:',kind:'pick',opts:['Too similar','Just right','Too different']}]}};
+var SVEND=[{k:'avoid',t:'Is there anyone you would rather not sit with at future dinners?',kind:'people',note:'Confidential. Never shown to other guests. Only our admin team sees this, and it is used only to plan seating.',why:'If you like, tell us briefly why. This helps us spot a bigger issue we should address, beyond personality differences.'},
+ {k:'again',t:'Is there anyone you would like to sit with again?',kind:'people'},
+ {k:'comment',t:'Any other feedback or comments?',kind:'text'}];
+/* the guest's page, reached from her own link */
+var SP={id:'',info:null,f:{},err:'',loading:false,busy:false,done:false,open:''};
+var SAMPLE=[{id:'a',name:'Sample Guest One'},{id:'b',name:'Sample Guest Two'},{id:'c',name:'Sample Guest Three'}];
+function svPost(body){return fetch(SV.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Something went wrong');e.status=r.status;throw e}return j})})}
+function svRedraw(){if(!/^survey/.test(S.view))return;var m=$('.main'),y=m?m.scrollTop:0,w=window.scrollY,ml=$('.msel[open] .mlist'),my=ml?ml.scrollTop:0;render();if($('.main'))$('.main').scrollTop=y;window.scrollTo(0,w);if($('.msel[open] .mlist'))$('.msel[open] .mlist').scrollTop=my}
+function svQuestion(q,i,people){
+  var f=SP.f,k=q.k,body='';
+  if(q.kind==='pick')body=sel(q.opts,f[k]||'','data-sf="'+k+'" aria-label="'+esc(q.t)+'"','Choose');
+  else if(q.kind==='scale')body='<div class="scale">'+[1,2,3,4,5].map(function(n){return '<button type="button" data-sv="scale" data-k="'+k+'" data-v="'+n+'" aria-pressed="'+(f[k]===n)+'">'+n+'</button>'}).join('')+'</div><span class="sub">1 = '+q.lo+' · 5 = '+q.hi+'</span>';
+  else if(q.kind==='cmp')body='<div class="opt4">'+q.opts.map(function(o){return '<button type="button" data-sv="cmp" data-v="'+o[0]+'" aria-pressed="'+(f.cmp===o[0])+'"><i style="background:'+CMC[o[0]]+'"></i>'+o[1]+'</button>'}).join('')+'</div>';
+  else if(q.kind==='people'){
+    var picked=f[k]||[];
+    body=(q.note?'<div class="conf"><span>'+q.note+'</span></div>':'')+'<details class="msel" data-k="'+k+'"'+(SP.open===k?' open':'')+'><summary>'+(picked.length?picked.length+' selected. Tick more or untick to change.':'Choose one or more names')+'</summary><div class="mlist">'+(people.map(function(o){return '<label><input type="checkbox" data-ms="'+k+'" value="'+esc(o.id)+'"'+(picked.indexOf(o.id)>=0?' checked':'')+'> '+esc(o.name)+'</label>'}).join('')||'<span class="sub">No other names are listed yet.</span>')+'</div></details>'+
+      '<div class="fchips">'+picked.map(function(id){var p=people.filter(function(o){return o.id===id})[0];return p?'<span class="fchip">'+esc(p.name)+'<button type="button" data-sv="rm" data-k="'+k+'" data-v="'+esc(id)+'" aria-label="Remove '+esc(p.name)+'">&times;</button></span>':''}).join('')+'</div>';
+    if(q.why&&picked.length)body+='<label class="sub" style="display:block;margin-top:8px">'+q.why+'<textarea data-sf="avoidwhy" maxlength="2000" style="min-height:56px;margin-top:4px">'+esc(f.avoidwhy||'')+'</textarea></label>';
+  }
+  else body='<textarea data-sf="'+k+'" maxlength="2000" style="min-height:80px" aria-label="'+esc(q.t)+'">'+esc(f[k]||'')+'</textarea>';
+  return '<div class="q"><b>'+(i+1)+'. '+q.t+'</b>'+body+'</div>';
+}
+function svPage(kind,inner){return '<div class="mpay" style="max-width:600px"><div class="mp-head"><img alt="" src="'+LOGO()+'"><div><b>Women Who Lead</b><span>'+(kind?SVQ[kind].title:'Guest survey')+'</span></div></div><div class="card mp-card">'+inner+'</div></div>'}
+function svForm(info,preview){
+  return '<p style="margin:4px 0 2px"><b>Thank you for joining us'+(info.kind==='returning'?' again':'')+(info.event?' at '+esc(info.event):'')+(info.first_name&&info.first_name!=='there'?', '+esc(info.first_name):'')+'</b></p><p class="sub" style="margin:0">Your answers about seating are confidential. Only our admin team sees them.</p>'+
+    SVQ[info.kind].qs.concat(SVEND).map(function(q,i){return svQuestion(q,i,info.people)}).join('')+
+    (SP.err?'<p class="bn warn" style="margin:12px 0 0">'+esc(SP.err)+'</p>':'')+
+    '<div class="btns" style="margin-top:16px"><button class="btn" data-sv="submit"'+(preview||SP.busy?' disabled':'')+'>'+(SP.busy?'Sending...':'Submit answers')+'</button></div>';
+}
+function svPreview(kind){
+  if(SP.id!=='preview-'+kind){SP.id='preview-'+kind;SP.f={};SP.err='';SP.done=false;SP.open=''}
+  return svPage(kind,'<p class="bn warn">Preview. Names are made up and nothing is saved.</p>'+svForm({kind:kind,event:'',first_name:'',people:SAMPLE},true));
+}
+function svGuest(){
+  var id=location.hash.split('/')[1]||'';
+  if(id==='first'||id==='returning')return svPreview(id);
+  if(SP.id!==id){SP.id=id;SP.info=null;SP.f={};SP.err='';SP.done=false;SP.open='';SP.loading=false}
+  if(!SP.info&&!SP.err&&!SP.loading){SP.loading=true;svPost({action:'open',id:id}).then(function(d){if(SP.id!==id)return;SP.loading=false;SP.info=d;SP.done=d.done;svRedraw()}).catch(function(e){if(SP.id!==id)return;SP.loading=false;SP.err=e.message;svRedraw()})}
+  if(!SP.info)return svPage('',SP.err?'<p class="bn warn">'+esc(SP.err)+'</p><button class="btn ghost" data-sv="retry">Try again</button>':'<p class="sub">Loading...</p>');
+  if(SP.done)return svPage(SP.info.kind,'<div style="text-align:center;padding:8px 0"><div class="okc">&#10003;</div><h1 style="font-size:24px;margin:10px 0 6px">Thank you, '+esc(SP.info.first_name||'')+'</h1><p class="lead" style="margin:0 auto">Your answers are in. Anything you said about seating stays confidential.</p></div>');
+  return svPage(SP.info.kind,svForm(SP.info,false));
+}
+/* admin side */
+function svCall(body){var send=function(){body.access_token=LV.tok;return svPost(body)};return send().catch(function(e){if(e.status!==401)throw e;return lvRenew().then(send)})}
+function svEvents(){return emEvents().filter(function(e){return Date.parse(e.start_at)<Date.now()})}
+function svCame(id){return LV.data.attendance.some(function(a){return a.event_id===id})||LV.data.registrations.some(function(r){return r.event_id===id&&r.checked_in_at})}
+function svLoad(){
+  var ev=SV.ev;if(SV.loading===ev)return;SV.loading=ev;
+  svCall({action:'list',event_id:ev}).then(function(d){if(SV.ev!==ev)return;SV.loading=false;SV.data=d;svRedraw()}).catch(function(e){if(SV.ev!==ev)return;SV.loading=false;SV.data={guests:[],history:[],left:0,failed:true};SV.msg=e.message;SV.bad=true;svRedraw()});
+}
+function svBar(list,thin){
+  var c={},n=list.length;list.forEach(function(v){c[v]=(c[v]||0)+1});
+  if(!n)return '<span class="sub">No answers yet</span>';
+  return '<div class="seg4'+(thin?' thin':'')+'" role="img" aria-label="'+CMS.map(function(k){return k+' '+(c[k]||0)}).join(', ')+'">'+CMS.map(function(k){return c[k]?'<i style="width:'+(100*c[k]/n)+'%;background:'+CMC[k]+'" title="'+k+': '+c[k]+'">'+(thin?'':c[k])+'</i>':''}).join('')+'</div>'+
+    (thin?'':'<div class="legend">'+CMS.map(function(k){return '<span style="--c:'+CMC[k]+'">'+k+' '+(c[k]||0)+'</span>'}).join('')+'</div>');
+}
+function svResults(ev){
+  var d=SV.data,all=d.guests.filter(function(g){return g.responded_at}),first=all.filter(function(g){return g.kind==='first'}),ret=all.filter(function(g){return g.kind==='returning'});
+  var cmp=ret.map(function(g){return g.answers.cmp}).filter(Boolean),n=function(v){return cmp.filter(function(x){return x===v}).length},net=cmp.length?Math.round(100*(n('Exceeded')-n('Disappointed'))/cmp.length):null;
+  var avg=function(list,k){var v=list.map(function(g){return g.answers[k]}).filter(Boolean);return v.length?(v.reduce(function(a,b){return a+b},0)/v.length).toFixed(1)+' of 5':'n/a'};
+  var tally=function(list,k){var c={};list.forEach(function(g){var v=g.answers[k];if(v)c[v]=(c[v]||0)+1});return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(x){return esc(x)+' '+c[x]}).join(' · ')||'No answers yet'};
+  var kpi=function(l,v,sub){return '<div class="kpi"><div class="l">'+l+'</div><div class="v num">'+v+'</div><div class="sub">'+sub+'</div></div>'};
+  var by={};d.history.forEach(function(h){(by[h.event_id]=by[h.event_id]||[]).push(h.cmp)});
+  var trend=svEvents().slice().reverse().filter(function(e){return by[e.event_id]}).map(function(e){return '<div class="trend"><span>'+esc(lvTitle(e))+'</span>'+svBar(by[e.event_id],true)+'<span class="sub">'+by[e.event_id].length+'</span></div>'}).join('');
+  var h='<div class="kpis">'+kpi('Responses',all.length,'of '+d.guests.length+' guests')+kpi('First-time',first.length,'of '+d.guests.filter(function(g){return g.kind==='first'}).length)+kpi('Returning',ret.length,'of '+d.guests.filter(function(g){return g.kind==='returning'}).length)+kpi('Net vs earlier',net===null?'n/a':(net>0?'+':'')+net,'exceeded minus disappointed')+'</div>';
+  if(!all.length)return h;
+  h+='<div class="grid g2" style="margin-bottom:16px"><div class="card"><h2 style="margin-bottom:8px">Returning guests</h2><p class="lead" style="margin-bottom:8px">Compared with earlier events</p>'+svBar(cmp)+'<p class="sub" style="margin:12px 0 0">Table conversation: '+avg(ret,'convo')+'<br>Table mix: '+tally(ret,'mix')+'</p>'+(trend?'<div class="sec" style="margin-top:14px">Event by event</div>'+trend:'')+'</div>'+
+    '<div class="card"><h2 style="margin-bottom:8px">First-time guests</h2><p class="sub" style="margin:0">How welcome they felt: <b>'+avg(first,'welcome')+'</b><br>Likely to return: '+tally(first,'likely')+'<br>How they heard about us: '+tally(first,'heard')+'</p></div></div>';
+  var shown=all.filter(function(g){return SV.f==='All'||g.kind===SV.f}).sort(function(a,b){return a.responded_at<b.responded_at?1:-1});
+  var names=function(l){return (l||[]).map(function(p){return esc(p.name)}).join(', ')};
+  var wrap='style="white-space:normal;min-width:180px"';
+  h+='<div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:8px">Answers</h2><div class="tabs sm" style="margin-bottom:8px">'+[['All','Everyone'],['first','First-time'],['returning','Returning']].map(function(t){return '<button data-sv="filter" data-v="'+t[0]+'" aria-pressed="'+(SV.f===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'+
+    '<div class="tw"><table><thead><tr><th>Guest</th><th>Type</th><th>Overall</th><th>Details</th><th>Rather not sit with (confidential)</th><th>Why (confidential)</th><th>Would sit with again</th><th>Comment</th></tr></thead><tbody>'+shown.map(function(g){
+      var a=g.answers,overall=g.kind==='first'?(a.welcome?a.welcome+'/5 welcome':''):(a.cmp||'');
+      var more=g.kind==='first'?[a.likely?a.likely+' to return':'',a.heard?'Heard: '+a.heard:'']:[a.convo?'Conversation '+a.convo+'/5':'',a.mix?'Mix: '+a.mix:''];
+      return '<tr><td>'+esc(g.name)+'</td><td>'+(g.kind==='first'?'First-time':'Returning')+'</td><td>'+esc(overall)+'</td><td>'+esc(more.filter(Boolean).join(', '))+'</td><td>'+(a.avoid&&a.avoid.length?'<span class="pill crit" style="white-space:normal">'+names(a.avoid)+'</span>':'')+'</td><td '+wrap+'>'+esc(a.avoidwhy||'')+'</td><td '+wrap+'>'+names(a.again)+'</td><td '+wrap+'>'+esc(a.comment||'')+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+  return h;
+}
+function svDue(){return SV.data.guests.filter(function(g){return g.email&&!g.sent_at&&!g.responded_at&&!g.opted_out})}
+function svSendCard(ev){
+  var d=SV.data,due=svDue().length,have={};d.guests.forEach(function(g){if(g.member_id)have[g.member_id]=1});
+  var add=LV.data.members.filter(function(m){return !have[m.id]}).sort(function(a,b){return lvName(a).localeCompare(lvName(b))}).map(function(m){return [m.id,lvName(m)+(m.email?' ('+m.email+')':'')]});
+  var rows=d.guests.map(function(g){
+    var st=g.responded_at?'<span class="pill good">Answered</span>':g.sent_at?'Sent':g.opted_out?'Opted out':g.email?'Not sent':'No email';
+    return '<tr><td>'+esc(g.name)+'</td><td>'+esc(g.email||'')+'</td><td>'+(g.kind==='first'?'First-time':'Returning')+'</td><td>'+st+'</td><td>'+(g.responded_at?'':'<button class="btn sm ghost" data-sv="link" data-who="'+esc(g.who)+'">Copy link</button>')+'</td></tr>'}).join('');
+  return '<div class="card" style="margin-bottom:16px"><h2 style="margin-bottom:4px">Who was there</h2><p class="lead" style="margin-bottom:10px">Each guest gets her own email with her first name and a private link. First-time guests get the first-time survey, returning guests get the returning one.</p>'+
+    (d.guests.length?'<div class="tw" style="max-height:340px;overflow:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Survey</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="bn warn">Nobody is checked in for this event yet. Check guests in on Luma, or add them here.</p>')+
+    '<div class="f" style="margin-top:10px"><label>Add someone who came but is not listed<select data-svin="add">'+emOpts([['','Choose a person']].concat(add),'')+'</select></label></div>'+
+    (SV.msg?'<p class="bn '+(SV.bad?'warn':'good')+'" role="status" style="margin-top:10px">'+esc(SV.msg)+'</p>':'')+(SV.link?'<input readonly value="'+esc(SV.link)+'" aria-label="Survey link" style="width:100%">':'')+
+    '<div class="btns" style="margin-top:12px">'+(SV.confirm?'<button class="btn" data-sv="send"'+(SV.busy?' disabled':'')+'>Yes, email '+Math.min(due,d.left)+' now</button><button class="btn ghost" data-sv="cancel">Cancel</button>':
+      '<button class="btn" data-sv="ask"'+(SV.busy||!due||!d.left?' disabled':'')+'>'+(SV.busy?'Working...':(due===1?'Send the survey to 1 guest':'Send the survey to all '+due+' guests'))+'</button>')+
+    '<button class="btn ghost" data-sv="test" data-v="first"'+(SV.busy?' disabled':'')+'>Test first-time survey to me</button><button class="btn ghost" data-sv="test" data-v="returning"'+(SV.busy?' disabled':'')+'>Test returning survey to me</button></div>'+
+    (due>d.left?'<p class="sub" style="margin:8px 0 0">'+d.left+' more emails can go out in the next 24 hours.</p>':'')+'</div>';
+}
+V.surveys=function(){
+  var evs=svEvents();
+  if(!evs.length)return lvHead('Surveys','')+lvCard('No past events','<p class="sub" style="margin:0">Surveys open once an event has happened.</p>');
+  if(!evs.some(function(e){return e.event_id===SV.ev})){SV.ev=(evs.filter(function(e){return svCame(e.event_id)})[0]||evs[0]).event_id;SV.data=null}
+  if(!SV.data)setTimeout(svLoad,0);
+  var ev=evs.filter(function(e){return e.event_id===SV.ev})[0];
+  return lvHead('Surveys','Nothing sends until you press Send.')+'<div class="f" style="max-width:420px;margin-bottom:14px"><label>Event<select data-svin="ev">'+emOpts(evs.map(function(e){return [e.event_id,lvTitle(e)]}),SV.ev)+'</select></label></div>'+
+    (!SV.data?'<p class="sub">Loading...</p>':svResults(ev)+svSendCard(ev))+
+    '<div class="card"><h2 style="margin-bottom:8px">What guests see</h2><div class="btns"><a class="btn ghost" href="#survey/first">Preview first-time survey</a><a class="btn ghost" href="#survey/returning">Preview returning survey</a></div></div>';
+};
+function svSay(msg,bad){SV.busy=false;SV.confirm=false;SV.msg=msg||'';SV.bad=!!bad;svRedraw()}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-sv]');
+  var sum=e.target.closest&&e.target.closest('.msel summary');
+  if(sum){var k=sum.parentNode.getAttribute('data-k');SP.open=sum.parentNode.open?'':k;return}
+  if(!t)return;
+  var a=t.getAttribute('data-sv'),v=t.getAttribute('data-v'),k2=t.getAttribute('data-k');
+  if(a==='scale'){SP.f[k2]=+v;svRedraw();return}
+  if(a==='cmp'){SP.f.cmp=v;svRedraw();return}
+  if(a==='rm'){SP.f[k2]=(SP.f[k2]||[]).filter(function(x){return x!==v});svRedraw();return}
+  if(a==='retry'){SP.err='';svRedraw();return}
+  if(a==='submit'){
+    if(SP.busy)return;SP.busy=true;SP.err='';svRedraw();var id=SP.id;
+    svPost({action:'submit',id:id,answers:SP.f}).then(function(){SP.busy=false;SP.done=true;render()}).catch(function(x){SP.busy=false;SP.err=x.message;svRedraw()});return}
+  if(!LV.data)return;
+  if(a==='filter'){SV.f=v;svRedraw();return}
+  if(SV.busy)return;
+  var ev=SV.ev,fail=function(x){svSay(x.message,true)};
+  SV.link='';
+  if(a==='ask'){SV.confirm=true;SV.msg='';svRedraw();return}
+  if(a==='cancel'){svSay();return}
+  SV.busy=true;SV.msg='';
+  if(a==='send')svCall({action:'send',event_id:ev}).then(function(r){SV.data=null;svSay(r.sent+' sent.'+(r.waiting?' '+r.waiting+' are still to send.':''))}).catch(fail);
+  if(a==='test')svCall({action:'test',event_id:ev,kind:v}).then(function(r){svSay('Test sent to '+r.test+'. Test answers are not counted.')}).catch(fail);
+  if(a==='link')svCall({action:'link',event_id:ev,who:t.getAttribute('data-who')}).then(function(r){
+    var shown=function(){SV.link=r.link;svSay('Copy the link below.')};
+    if(navigator.clipboard)navigator.clipboard.writeText(r.link).then(function(){svSay('Link copied. It is private to that guest.')},shown);else shown()}).catch(fail);
+  svRedraw();
+});
+document.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-sf');if(k&&e.target.tagName==='TEXTAREA')SP.f[k]=e.target.value});
+document.addEventListener('change',function(e){
+  var t=e.target;if(!t.getAttribute)return;
+  var sf=t.getAttribute('data-sf'),ms=t.getAttribute('data-ms'),sv=t.getAttribute('data-svin');
+  if(sf&&t.tagName==='SELECT'){SP.f[sf]=t.value;return}
+  if(ms){var l=(SP.f[ms]||[]).filter(function(x){return x!==t.value});if(t.checked)l.push(t.value);SP.f[ms]=l;SP.open=ms;svRedraw();return}
+  if(sv==='ev'){SV.ev=t.value;SV.data=null;SV.msg='';SV.link='';SV.confirm=false;SV.loading=false;svRedraw()}
+  if(sv==='add'&&t.value&&!SV.busy){SV.busy=true;svCall({action:'add',event_id:SV.ev,member_id:t.value}).then(function(){SV.data=null;svSay('Added.')}).catch(function(x){svSay(x.message,true)})}
+});
 var PUB={
   unsubscribe:function(){return unsubView()},
   join:function(){return V.join()},
   pay:function(){return payView()},
-  'survey/first':function(){return soonPublic('First-time guest survey','Not live yet.')},
-  'survey/returning':function(){return soonPublic('Returning guest survey','Not live yet.')}
+  survey:function(){return svGuest()},
+  'survey/first':function(){return svPreview('first')},
+  'survey/returning':function(){return svPreview('returning')}
 };
-var TITLES={unsubscribe:'Unsubscribe',join:'New guest intake',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',reports:'Reports',pay:'Member payment page','survey/first':'First-time survey','survey/returning':'Returning survey'};
+var TITLES={unsubscribe:'Unsubscribe',join:'New guest intake',overview:'Overview',members:'Members',events:'Events',payments:'Dues and payments',email:'Email',surveys:'Surveys',survey:'Guest survey',reports:'Reports',pay:'Member payment page','survey/first':'First-time survey','survey/returning':'Returning survey'};
 function closeDrawer(){$('#drawer').className='drawer';$('#nav').className='nav';$('#scrim').className='scrim';$('#burger').setAttribute('aria-expanded','false')}
 function toggleNav(){var open=$('#nav').className.indexOf('open')<0;closeDrawer();if(open){$('#nav').className='nav open';$('#scrim').className='scrim open';$('#burger').setAttribute('aria-expanded','true')}}
 function render(){
-  var join=S.view==='join'||S.view==='unsubscribe'||(S.view==='pay'&&location.hash.indexOf('/')>0),data=LV.data&&LV.data.members;
+  var join=S.view==='join'||S.view==='unsubscribe'||(S.view==='survey'&&!/^#survey\/(first|returning)$/.test(location.hash))||(S.view==='pay'&&location.hash.indexOf('/')>0),data=LV.data&&LV.data.members;
   $$('[data-nav]').forEach(function(a){a.setAttribute('aria-current',a.getAttribute('data-nav')===S.view?'page':'false')});
   $('#nMembers').textContent=data?data.length:'';
   $('#tbTitle').textContent=TITLES[S.view];
